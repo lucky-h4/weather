@@ -127,9 +127,15 @@ if ($cw.Success) {
 # The same Ronaldsway observations, sent out on the aviation network: every 30 min (hourly overnight),
 # with dew point, pressure, visibility and cloud. Optional: if it fails, the rest of the scrape still runs.
 $AwBase = 'https://aviationweather.gov/api/data'
+# It's usually quick but now and then returns a 502 or stalls, so try up to 3 times with a short timeout.
 function Get-Aw([string]$Query) {
-  try { return Invoke-RestMethod -Uri "$AwBase/$Query" -Headers @{ 'User-Agent' = 'iom-weather-pwa'; 'Accept' = 'application/json' } -TimeoutSec 20 }
-  catch { Write-Warning "aviationweather.gov $Query failed: $($_.Exception.Message)"; return $null }
+  for ($i = 1; $i -le 3; $i++) {
+    try { return Invoke-RestMethod -Uri "$AwBase/$Query" -Headers @{ 'User-Agent' = 'iom-weather-pwa'; 'Accept' = 'application/json' } -TimeoutSec 10 }
+    catch {
+      if ($i -eq 3) { Write-Warning "aviationweather.gov $Query failed: $($_.Exception.Message)"; return $null }
+      Start-Sleep -Seconds 2
+    }
+  }
 }
 function Get-First($List) { foreach ($x in $List) { if ($x) { return $x } }; return $null }   # unwraps the JSON array
 function Get-Prop($Obj, [string]$Name) {   # StrictMode-safe: missing fields come back as $null
