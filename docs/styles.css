@@ -176,6 +176,8 @@ a { color: var(--accent); }
 .h-chart .grid { stroke: rgba(255, 255, 255, .14); stroke-width: 1; shape-rendering: crispEdges; }
 .h-chart .axis { fill: var(--faint); font-size: 10px; font-variant-numeric: tabular-nums; }
 .h-chart .line { fill: none; stroke: #8fd3ff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.h-chart .line-gap { fill: none; stroke: #8fd3ff; stroke-opacity: .6; stroke-width: 1.5; stroke-dasharray: 1 4; stroke-linecap: round; }
+.h-table .h-gap td { color: var(--faint); font-style: italic; }
 .h-chart .area { fill: url(#hArea); stroke: none; }
 .h-chart .mark { fill: #8fd3ff; stroke: rgba(10, 20, 45, .85); stroke-width: 2; }
 .h-chart .lbl { fill: var(--text); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }

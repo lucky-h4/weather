@@ -164,7 +164,7 @@ function renderHero(data, info, now) {
   const c = data.current;
   const night = now < info.sunrise || now > info.sunset;
   const hasNow = c && c.temp != null && c.temp !== '';
-  $('hero-label').textContent = hasNow ? 'Now at Ronaldsway' : 'Today';
+  $('hero-label').textContent = hasNow ? 'Now at Ronaldsway' : 'Forecast high · no live reading';
   $('hero-temp').textContent = `${hasNow ? c.temp : today.maxTemp}°`;
   $('hero-cond').textContent = hasNow && c.conditions ? c.conditions : prettyIcon(today.icon);
   $('hero-hilo').textContent = `High ${today.maxTemp}° · Low ${today.minTemp}° · ${compass(today.windDirection)} ${today.windSpeed} mph`;
@@ -382,15 +382,21 @@ function renderHistory(h) {
   if (!h || !h.hours) { card.hidden = true; return; }
   card.hidden = false;
   const now = Date.now(), from = now - 24 * 36e5;
-  const pts = h.hours.map((p) => ({ t: new Date(p.t).valueOf(), v: p.temp })).filter((p) => p.t >= from - 36e5 && p.v != null);
+  // temp null = the airport had no reading (or the scraper didn't run): a gap, not a value.
+  const raw = h.hours.map((p) => ({ t: new Date(p.t).valueOf(), v: typeof p.temp === 'number' ? p.temp : null })).filter((p) => p.t >= from - 36e5);
+  const pts = raw.filter((p) => p.v != null);
   const since = h.since ? new Date(h.since) : null;
   $('h-sub').textContent = since ? `tracking since ${fmtDay(since)}` : '';
 
   const chart = $('h-chart'), tip = $('h-tip');
   const enough = pts.length >= 3;
   chart.style.display = enough ? '' : 'none';
-  $('h-empty').hidden = enough;
-  $('h-empty').textContent = 'Collecting readings – the chart fills in over the next few hours.';
+  const tail = raw[raw.length - 1];
+  const paused = enough && tail && tail.v == null;
+  $('h-empty').hidden = enough && !paused;
+  $('h-empty').textContent = paused
+    ? `No airport reading since ${fmtTime(new Date(pts[pts.length - 1].t))} – the line picks up when readings return.`
+    : 'Collecting readings – the chart fills in over the next few hours.';
   chart.replaceChildren(svg('desc', { id: 'h-desc' }));
   tip.hidden = true;
 
@@ -419,19 +425,22 @@ function renderHistory(h) {
       chart.append(svg('text', { class: 'axis', x: x(t), y: B + 14, 'text-anchor': 'middle' }, fmtTime(new Date(t))));
     }
 
-    // Line and soft area, broken where readings are more than 2 hours apart.
+    // Solid line and soft area through real readings; a dotted line joins across gaps.
+    // (Long flat stretches are thinned to their ends server-side, so distance alone isn't a gap.)
     const vis = pts.filter((p) => p.t >= from);
-    let d = '', area = '', seg = [];
-    const flush = () => {
-      if (seg.length > 1) {
-        d += seg.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
-        area += `M${x(seg[0].t).toFixed(1)} ${B}` + seg.map((p) => `L${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('') + `L${x(seg[seg.length - 1].t).toFixed(1)} ${B}Z`;
-      }
-      seg = [];
-    };
-    vis.forEach((p, i) => { if (i && p.t - vis[i - 1].t > 2 * 36e5) flush(); seg.push(p); });
-    flush();
-    chart.append(svg('path', { class: 'area', d: area }), svg('path', { class: 'line', d }));
+    const segs = [[]];
+    raw.filter((p) => p.t >= from).forEach((p) => {
+      if (p.v == null) { if (segs[segs.length - 1].length) segs.push([]); } else segs[segs.length - 1].push(p);
+    });
+    const runs = segs.filter((s) => s.length);
+    const xy = (p) => `${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`;
+    let d = '', area = '', gaps = '';
+    runs.forEach((s, i) => {
+      d += s.map((p, j) => `${j ? 'L' : 'M'}${xy(p)}`).join('');
+      area += `M${x(s[0].t).toFixed(1)} ${B}` + s.map((p) => `L${xy(p)}`).join('') + `L${x(s[s.length - 1].t).toFixed(1)} ${B}Z`;
+      if (i) gaps += `M${xy(runs[i - 1][runs[i - 1].length - 1])}L${xy(s[0])}`;
+    });
+    chart.append(svg('path', { class: 'area', d: area }), svg('path', { class: 'line-gap', d: gaps }), svg('path', { class: 'line', d }));
 
     // Direct labels: low, high and latest only.
     const lowP = vis.reduce((a, b) => (b.v < a.v ? b : a)), highP = vis.reduce((a, b) => (b.v > a.v ? b : a)), last = vis[vis.length - 1];
@@ -494,8 +503,16 @@ function renderHistory(h) {
   $('h-days-wrap').hidden = days.length === 0;
 
   // Accessible table of the hourly readings (the chart's data).
-  $('h-rows').replaceChildren(...pts.slice().reverse().map((p) =>
-    el('tr', {}, el('td', { text: `${fmtDay(new Date(p.t))} ${fmtTime(new Date(p.t))}` }), el('td', { text: fmtT(p.v) }))));
+  // Runs of missing readings collapse into one "no reading" row.
+  const rows = [];
+  raw.forEach((p) => {
+    const prev = rows[rows.length - 1];
+    if (p.v == null && prev && prev.v == null) prev.to = p.t; else rows.push({ ...p, to: p.t });
+  });
+  const stamp = (t) => `${fmtDay(new Date(t))} ${fmtTime(new Date(t))}`;
+  $('h-rows').replaceChildren(...rows.reverse().map((p) => (p.v == null
+    ? el('tr', { class: 'h-gap' }, el('td', { text: p.to > p.t ? `${stamp(p.t)} – ${fmtTime(new Date(p.to))}` : stamp(p.t) }), el('td', { text: 'no reading' }))
+    : el('tr', {}, el('td', { text: stamp(p.t) }), el('td', { text: fmtT(p.v) })))));
 }
 
 function renderEvents(now) {

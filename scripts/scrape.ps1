@@ -98,16 +98,29 @@ $first = $feed.forecasts[0]
 $issuedOn = ($first.issuedOn -replace ' ', 'T')
 
 # ---------- Current conditions (homepage) ----------
+# The airport observations are often missing (e.g. overnight). When that happens `current` is null
+# and `currentNote` keeps the block's visible text, so we can see what the site said.
+function Get-Clean([string]$Value) {
+  if (-not $Value -or $Value -match '^(n/?a|-+|null|none|nil|unknown|not available|unavailable|no data.*)$') { return $null }
+  return $Value
+}
 $current = $null
+$currentNote = $null
 $cw = [regex]::Match($homeHtml, '(?is)<section class="current-weather".*?</section>')
 if ($cw.Success) {
   $s = $cw.Value
-  $current = [ordered]@{
-    location   = Get-Match $s 'current-weather__location">(.*?)</h2>'
-    temp       = Get-Match $s 'current-weather__item--temperature.*?class="sr-only">\s*is\s*(-?\d+(?:\.\d+)?)'
-    conditions = Get-Match $s 'Current weather conditions are:</span>\s*<span>(.*?)</span>'
-    wind       = Get-Match $s 'Wind speed and direction:</span>\s*<span>(.*?)</span>'
+  $temp = Get-Clean (Get-Match $s 'current-weather__item--temperature.*?class="sr-only">\s*is\s*(-?\d+(?:\.\d+)?)')
+  if ($temp -and ([double]$temp -lt -25 -or [double]$temp -gt 40)) { $temp = $null }   # implausible for the IOM
+  $c = [ordered]@{
+    location   = Get-Clean (Get-Match $s 'current-weather__location">(.*?)</h2>')
+    temp       = $temp
+    conditions = Get-Clean (Get-Match $s 'Current weather conditions are:</span>\s*<span>(.*?)</span>')
+    wind       = Get-Clean (Get-Match $s 'Wind speed and direction:</span>\s*<span>(.*?)</span>')
   }
+  if ($c.temp -or $c.conditions -or $c.wind) { $current = $c }
+  else { $currentNote = (ConvertFrom-Html $s); if ($currentNote.Length -gt 300) { $currentNote = $currentNote.Substring(0, 300) } }
+} else {
+  $currentNote = 'No current-weather block on the homepage'
 }
 
 # ---------- Warnings (homepage) ----------
@@ -135,6 +148,7 @@ $result = [ordered]@{
   forecaster = $first.forecasterName
   source     = $Base
   current    = $current
+  currentNote = $currentNote
   warnings   = $warnings
   days       = @($days)
 }
@@ -149,7 +163,7 @@ if ($env:GIST_ID -and $env:GIST_TOKEN) {
       Accept                 = 'application/vnd.github+json'
       'X-GitHub-Api-Version' = '2022-11-28'
     } | Out-Null
-  Write-Host "Updated gist $($env:GIST_ID): issued $issuedOn, $($warnings.Count) warning(s), current $($current.temp)C"
+  Write-Host "Updated gist $($env:GIST_ID): issued $issuedOn, $($warnings.Count) warning(s), current $(if ($current) { "$($current.temp)C" } else { 'unavailable' })"
 } else {
   [IO.File]::WriteAllText([IO.Path]::GetFullPath($OutFile, (Get-Location).Path), $json)
   Write-Host "Wrote $OutFile"

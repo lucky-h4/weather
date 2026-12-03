@@ -26,6 +26,7 @@ TZ = ZoneInfo("Europe/London")
 DB_PATH = os.environ.get("HISTORY_DB", os.path.expanduser("~/.local/share/iom-weather/history.db"))
 HOURS = 48
 DAYS = 14
+GAP = timedelta(minutes=45)   # scrapes run every 15 minutes; a longer silence is a gap
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS obs (
@@ -84,9 +85,18 @@ def summarise(db: sqlite3.Connection, now: datetime) -> dict:
     temps = [(t, v) for t, v, _, _ in rows if v is not None]
 
     # Last 48 hours: every reading (so the chart's low/high match the records).
-    # Consecutive identical temperatures are thinned, keeping the first and last of each run.
+    # Scrapes with no airport reading are kept as temp null, so the app can tell a real gap
+    # from a long spell of the same temperature. Consecutive identical values (null included)
+    # are thinned, keeping the first and last of each run.
     cutoff = now - timedelta(hours=HOURS)
-    recent = [(t, v) for t, v in temps if t >= cutoff]
+    recent = []
+    for t, v, _, _ in rows:
+        if t < cutoff:
+            continue
+        # Scraper didn't run (server off): mark that too. Compare in UTC so clock changes don't count.
+        if recent and t.astimezone(timezone.utc) - recent[-1][0].astimezone(timezone.utc) > GAP:
+            recent.append((recent[-1][0] + timedelta(minutes=15), None))
+        recent.append((t, v))
     hours = [{"t": t.isoformat(timespec="seconds"), "temp": v} for i, (t, v) in enumerate(recent)
              if i in (0, len(recent) - 1) or not (recent[i - 1][1] == v == recent[i + 1][1])]
 
