@@ -2,8 +2,10 @@
 """
 Weather history for the IOM weather app (runs on node1 after each scrape).
 
-1. Records the scrape in SQLite: airport observations, each forecast issue, warnings.
-2. Builds history.json: the last 48 hours, the last 14 days (observed vs forecast) and records.
+1. Records the scrape in SQLite: airport observations, each forecast issue, warnings, and the
+   EGNS METARs from aviationweather.gov (the first run backfills ~10 days of them).
+2. Builds history.json: the last 48 hours (temperature, pressure), the last 14 days
+   (observed vs forecast) and records. Temperatures come from the METARs once we have them.
 3. PATCHes weather.json and history.json to the gist in one request.
 
 Usage:
@@ -26,7 +28,10 @@ TZ = ZoneInfo("Europe/London")
 DB_PATH = os.environ.get("HISTORY_DB", os.path.expanduser("~/.local/share/iom-weather/history.db"))
 HOURS = 48
 DAYS = 14
-GAP = timedelta(minutes=45)   # scrapes run every 15 minutes; a longer silence is a gap
+GAP = timedelta(minutes=45)         # scrapes run every 15 minutes; a longer silence is a gap
+METAR_GAP = timedelta(minutes=75)   # METARs come every 30 minutes, hourly overnight
+KT_MPH = 1.15078
+METAR_URL = "https://aviationweather.gov/api/data/metar?ids=EGNS&format=json&hours={}"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS obs (
@@ -37,6 +42,11 @@ CREATE TABLE IF NOT EXISTS forecast (
   issued TEXT, date TEXT,        -- issued: local ISO from the Met Office; date: YYYY-MM-DD
   max REAL, min REAL, icon TEXT, wind_mph REAL, rain TEXT,
   PRIMARY KEY (issued, date)
+);
+CREATE TABLE IF NOT EXISTS metar (
+  obs TEXT PRIMARY KEY,          -- observation time, UTC ISO
+  temp REAL, dewp REAL, wdir TEXT, wspd REAL, wgst REAL,   -- wind in knots
+  qnh REAL, cover TEXT, wx TEXT, raw TEXT
 );
 CREATE TABLE IF NOT EXISTS warning (
   issued TEXT, level TEXT, heading TEXT, start TEXT, finish TEXT,
@@ -79,26 +89,62 @@ def record(db: sqlite3.Connection, w: dict) -> None:
     db.commit()
 
 
+def fetch_metars(db: sqlite3.Connection) -> None:
+    """Store recent EGNS METARs (the first run backfills as far back as the API goes, ~10 days)."""
+    hours = 6 if db.execute("SELECT 1 FROM metar LIMIT 1").fetchone() else 400
+    req = urllib.request.Request(METAR_URL.format(hours), headers={"User-Agent": "iom-weather-pwa", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = json.load(r) or []
+    except Exception as e:   # optional source: never stop the history run
+        print(f"METAR fetch failed: {e}", file=sys.stderr)
+        return
+    for m in data:
+        if not m.get("obsTime"):
+            continue
+        obs = datetime.fromtimestamp(m["obsTime"], timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        db.execute(
+            "INSERT OR IGNORE INTO metar VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (obs, num(m.get("temp")), num(m.get("dewp")), str(m["wdir"]) if m.get("wdir") is not None else None,
+             num(m.get("wspd")), num(m.get("wgst")), num(m.get("altim")), m.get("cover"), m.get("wxString"), m.get("rawOb")),
+        )
+    db.commit()
+
+
+def thin(points: list, key: str) -> list:
+    """Drop the middle of runs of identical values (null included), keeping each run's first and last."""
+    return [{"t": t.isoformat(timespec="seconds"), key: v} for i, (t, v) in enumerate(points)
+            if i in (0, len(points) - 1) or not (points[i - 1][1] == v == points[i + 1][1])]
+
+
+def with_gaps(points: list, gap: timedelta) -> list:
+    """Insert a null after any silence longer than `gap` (compared in UTC, so clock changes don't count)."""
+    out = []
+    for t, v in points:
+        if out and t.astimezone(timezone.utc) - out[-1][0].astimezone(timezone.utc) > gap:
+            out.append((out[-1][0] + timedelta(minutes=15), None))
+        out.append((t, v))
+    return out
+
+
 def summarise(db: sqlite3.Connection, now: datetime) -> dict:
     rows = [(local(ts), t, c, wm) for ts, t, c, wm in
             db.execute("SELECT ts, temp, conditions, wind_mph FROM obs ORDER BY ts")]
-    temps = [(t, v) for t, v, _, _ in rows if v is not None]
+    metars = [(local(o), t, d, ws, wg, q) for o, t, d, ws, wg, q in
+              db.execute("SELECT obs, temp, dewp, wspd, wgst, qnh FROM metar ORDER BY obs")]
 
-    # Last 48 hours: every reading (so the chart's low/high match the records).
-    # Scrapes with no airport reading are kept as temp null, so the app can tell a real gap
-    # from a long spell of the same temperature. Consecutive identical values (null included)
-    # are thinned, keeping the first and last of each run.
+    # Temperature series: the METARs where we have them (timestamped at the observation, and they
+    # keep coming when the website's reading drops out), the website's reading before that.
+    m_start = metars[0][0] if metars else None
+    site = [(t, v) for t, v, _, _ in rows if m_start is None or t < m_start]
+    series = with_gaps(site, GAP) + with_gaps([(t, v) for t, v, *_ in metars], METAR_GAP)
+    temps = [(t, v) for t, v in series if v is not None]
+
+    # Last 48 hours: every reading (so the chart's low/high match the records). Missing readings
+    # stay as null so the app can tell a real gap from a long spell of the same temperature.
     cutoff = now - timedelta(hours=HOURS)
-    recent = []
-    for t, v, _, _ in rows:
-        if t < cutoff:
-            continue
-        # Scraper didn't run (server off): mark that too. Compare in UTC so clock changes don't count.
-        if recent and t.astimezone(timezone.utc) - recent[-1][0].astimezone(timezone.utc) > GAP:
-            recent.append((recent[-1][0] + timedelta(minutes=15), None))
-        recent.append((t, v))
-    hours = [{"t": t.isoformat(timespec="seconds"), "temp": v} for i, (t, v) in enumerate(recent)
-             if i in (0, len(recent) - 1) or not (recent[i - 1][1] == v == recent[i + 1][1])]
+    hours = thin([(t, v) for t, v in series if t >= cutoff], "temp")
+    pressure = thin([(t, q) for t, _, _, _, _, q in metars if t >= cutoff and q is not None], "hpa")
 
     # Last 14 days: observed range vs the forecast issued before noon that day.
     days = []
@@ -135,17 +181,31 @@ def summarise(db: sqlite3.Connection, now: datetime) -> dict:
         warm = max(temps, key=lambda o: o[1])
         records["coldest"] = {"temp": cold[1], "at": cold[0].isoformat()}
         records["warmest"] = {"temp": warm[1], "at": warm[0].isoformat()}
-    winds = [(t, wm) for t, _, _, wm in rows if wm is not None]
+    winds = [(t, wm) for t, _, _, wm in rows if wm is not None] + \
+            [(t, round(ws * KT_MPH)) for t, _, _, ws, _, _ in metars if ws is not None]
     if winds:
         windy = max(winds, key=lambda o: o[1])
         records["windiest"] = {"mph": windy[1], "at": windy[0].isoformat()}
+    gusts = [(t, round(wg * KT_MPH)) for t, _, _, _, wg, _ in metars if wg is not None]
+    if gusts:
+        gust = max(gusts, key=lambda o: o[1])
+        records["gustiest"] = {"mph": gust[1], "at": gust[0].isoformat()}
+    if metars:
+        qs = [(t, q) for t, *_, q in metars if q is not None]
+        if qs:
+            hi_q, lo_q = max(qs, key=lambda o: o[1]), min(qs, key=lambda o: o[1])
+            records["pressureHigh"] = {"hpa": hi_q[1], "at": hi_q[0].isoformat()}
+            records["pressureLow"] = {"hpa": lo_q[1], "at": lo_q[0].isoformat()}
     records["warningsIssued"] = db.execute("SELECT COUNT(*) FROM warning").fetchone()[0]
 
     return {
         "generatedAt": now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "since": rows[0][0].isoformat() if rows else None,
         "observations": len(rows),
+        "metars": len(metars),
+        "metarSince": metars[0][0].isoformat() if metars else None,
         "hours": hours,
+        "pressure": pressure,
         "days": days,
         "records": records,
     }
@@ -177,6 +237,7 @@ def main() -> int:
     db = sqlite3.connect(DB_PATH)
     db.executescript(SCHEMA)
     record(db, weather)
+    fetch_metars(db)
     history = summarise(db, datetime.now(TZ))
     history_text = json.dumps(history, indent=1)
 

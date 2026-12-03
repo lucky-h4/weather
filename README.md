@@ -38,6 +38,13 @@ GitHub's API does allow CORS, so the PWA reads the gist from your phone.
 
 - The **gist token** only lives in a repository secret and on the home server.
   It never goes in the code or on your phone.
+- **Airport METAR and TAF.** `scrape.ps1` also gets the latest EGNS METAR and
+  TAF from [aviationweather.gov](https://aviationweather.gov/data/api/) (NOAA,
+  free, no key) and adds them to `weather.json` as `metar` and `taf`. They're the
+  same Ronaldsway observations, timestamped, every 30 minutes (hourly overnight),
+  with dew point, pressure, visibility and cloud. They drive the "At the airport"
+  card and the hero temperature. aviationweather.gov sends no CORS headers, so
+  the phone can't fetch it directly. If it's down, the scrape carries on without it.
 
 ### Home server (main scraper) and weather history
 
@@ -52,9 +59,13 @@ hourly backup.
   its own.
 - **Secrets** live in `~/.config/iom-weather/env` (chmod 600).
 - **The log** is `~/.local/state/iom-weather.log`, trimmed nightly.
-- **`history.json`** holds the last 48 hours of readings, 14 days of observed vs
-  forecast, and records (coldest, warmest, windiest). The app shows it as the
-  "Last 24 hours" card.
+- **`history.json`** holds the last 48 hours of temperature and pressure, 14
+  days of observed vs forecast, and records (coldest, warmest, windiest,
+  strongest gust, pressure range). The app shows it as the "Last 24 hours" card
+  and the pressure chart. `history.py` stores every EGNS METAR in a `metar`
+  table; the first run backfilled about 10 days. Temperatures come from the
+  METARs, which are timestamped and keep coming when the website's reading drops
+  out. Any gap left is a null, which the chart bridges with a dotted line.
 - **`history.py`** uses only the Python standard library. Use `--dry-run` to
   print the summary without touching the gist.
 - The **phone** only needs the gist ID. It's stored in `localStorage` on first

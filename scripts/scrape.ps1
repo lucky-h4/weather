@@ -123,6 +123,82 @@ if ($cw.Success) {
   $currentNote = 'No current-weather block on the homepage'
 }
 
+# ---------- Airport METAR + TAF (aviationweather.gov, NOAA) ----------
+# The same Ronaldsway observations, sent out on the aviation network: every 30 min (hourly overnight),
+# with dew point, pressure, visibility and cloud. Optional: if it fails, the rest of the scrape still runs.
+$AwBase = 'https://aviationweather.gov/api/data'
+function Get-Aw([string]$Query) {
+  try { return Invoke-RestMethod -Uri "$AwBase/$Query" -Headers @{ 'User-Agent' = 'iom-weather-pwa'; 'Accept' = 'application/json' } -TimeoutSec 20 }
+  catch { Write-Warning "aviationweather.gov $Query failed: $($_.Exception.Message)"; return $null }
+}
+function Get-First($List) { foreach ($x in $List) { if ($x) { return $x } }; return $null }   # unwraps the JSON array
+function Get-Prop($Obj, [string]$Name) {   # StrictMode-safe: missing fields come back as $null
+  if ($null -ne $Obj -and $Obj.PSObject.Properties[$Name]) { return $Obj.PSObject.Properties[$Name].Value }
+  return $null
+}
+function ConvertFrom-Epoch($Seconds) {
+  if ($null -eq $Seconds) { return $null }
+  return [DateTimeOffset]::FromUnixTimeSeconds([long]$Seconds).UtcDateTime.ToString('yyyy-MM-ddTHH:mm:ssZ')
+}
+function Get-Clouds($Obj) {
+  # Leading comma: keep a one-layer list as a list (PowerShell unrolls arrays returned from functions).
+  return , @(foreach ($c in @(Get-Prop $Obj 'clouds')) { if ($c) { [ordered]@{ cover = Get-Prop $c 'cover'; base = Get-Prop $c 'base' } } })
+}
+# Visibility in metres. METARs give it in metres (9999 = 10 km or more); the decoded field is statute miles.
+function Get-VisMetres($Visib, [string]$Raw) {
+  if ($Raw -match '\sCAVOK\s') { return 10000 }
+  if ($Raw -match '(?<=\s)(\d{4})(?:NDV)?(?=\s)') { $v = [int]$Matches[1]; return $(if ($v -ge 9999) { 10000 } else { $v }) }
+  if ("$Visib" -match '^(\d+(?:\.\d+)?)\+?$') { $m = [double]$Matches[1] * 1609; return $(if ("$Visib".EndsWith('+')) { 10000 } else { [int]([math]::Round($m / 100) * 100) }) }
+  return $null
+}
+
+$metar = $null
+$m = Get-First (Get-Aw 'metar?ids=EGNS&format=json')
+if ($m) {
+  $raw = Get-Prop $m 'rawOb'
+  $metar = [ordered]@{
+    obsTime = ConvertFrom-Epoch (Get-Prop $m 'obsTime')
+    temp    = Get-Prop $m 'temp'
+    dewp    = Get-Prop $m 'dewp'
+    wdir    = Get-Prop $m 'wdir'      # degrees, or "VRB"
+    wspd    = Get-Prop $m 'wspd'      # knots
+    wgst    = Get-Prop $m 'wgst'      # knots
+    visM    = Get-VisMetres (Get-Prop $m 'visib') $raw
+    qnh     = Get-Prop $m 'altim'     # hPa
+    cavok   = [bool]($raw -match '\sCAVOK\s')
+    clouds  = Get-Clouds $m
+    wx      = Get-Prop $m 'wxString'
+    fltCat  = Get-Prop $m 'fltCat'
+    raw     = $raw
+  }
+}
+
+$taf = $null
+$t = Get-First (Get-Aw 'taf?ids=EGNS&format=json')
+if ($t) {
+  $taf = [ordered]@{
+    issued  = Get-Prop $t 'issueTime'
+    from    = ConvertFrom-Epoch (Get-Prop $t 'validTimeFrom')
+    to      = ConvertFrom-Epoch (Get-Prop $t 'validTimeTo')
+    raw     = Get-Prop $t 'rawTAF'
+    periods = @(foreach ($f in @(Get-Prop $t 'fcsts')) {
+      if (-not $f) { continue }
+      [ordered]@{
+        from   = ConvertFrom-Epoch (Get-Prop $f 'timeFrom')
+        to     = ConvertFrom-Epoch (Get-Prop $f 'timeTo')
+        change = Get-Prop $f 'fcstChange'   # null (base), FM, BECMG, TEMPO, PROB
+        prob   = Get-Prop $f 'probability'
+        wdir   = Get-Prop $f 'wdir'
+        wspd   = Get-Prop $f 'wspd'
+        wgst   = Get-Prop $f 'wgst'
+        visM   = Get-VisMetres (Get-Prop $f 'visib') ''
+        wx     = Get-Prop $f 'wxString'
+        clouds = Get-Clouds $f
+      }
+    })
+  }
+}
+
 # ---------- Warnings (homepage) ----------
 $warnings = @(
   foreach ($m in [regex]::Matches($homeHtml, '(?is)<section class="weather-alert weather-alert--(\w+)".*?</section>')) {
@@ -149,6 +225,8 @@ $result = [ordered]@{
   source     = $Base
   current    = $current
   currentNote = $currentNote
+  metar      = $metar
+  taf        = $taf
   warnings   = $warnings
   days       = @($days)
 }

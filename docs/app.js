@@ -131,6 +131,7 @@ function render() {
 
   renderWarnings(data.warnings || []);
   renderHero(data, info, now);
+  renderNow(data, state.history, now);
   renderSky(now, info);
   renderSun(now, info);
   renderMoon(now);
@@ -163,10 +164,12 @@ function renderHero(data, info, now) {
   const { today } = info;
   const c = data.current;
   const night = now < info.sunrise || now > info.sunset;
-  const hasNow = c && c.temp != null && c.temp !== '';
-  $('hero-label').textContent = hasNow ? 'Now at Ronaldsway' : 'Forecast high · no live reading';
-  $('hero-temp').textContent = `${hasNow ? c.temp : today.maxTemp}°`;
-  $('hero-cond').textContent = hasNow && c.conditions ? c.conditions : prettyIcon(today.icon);
+  // The METAR is timestamped and usually fresher than the website's reading, so it wins when recent.
+  const m = metarUsable(data.metar, now) ? data.metar : null;
+  const hasSite = c && c.temp != null && c.temp !== '';
+  $('hero-label').textContent = m ? `Now at Ronaldsway · ${fmtTime(new Date(m.obsTime))}` : hasSite ? 'Now at Ronaldsway' : 'Forecast high · no live reading';
+  $('hero-temp').textContent = `${m ? m.temp : hasSite ? c.temp : today.maxTemp}°`;
+  $('hero-cond').textContent = m ? skyText(m) : hasSite && c.conditions ? c.conditions : prettyIcon(today.icon);
   $('hero-hilo').textContent = `High ${today.maxTemp}° · Low ${today.minTemp}° · ${compass(today.windDirection)} ${today.windSpeed} mph`;
   $('hero-icon').textContent = iconFor(today.icon, night);
   $('hero').hidden = false;
@@ -342,6 +345,21 @@ function renderInsights(data, info, now) {
   else if (today.rainfall === '0') chips.push({ text: '👍 Staying dry' });
   if (/sunny/.test(today.icon)) chips.push({ text: '☀️ Some sunshine' });
 
+  // What the airport is seeing right now.
+  const m = metarUsable(data.metar, now) ? data.metar : null;
+  const night = now < info.sunrise || now > info.sunset;
+  if (m) {
+    const gust = mph(m.wgst);
+    if (m.wx && /RA|DZ|SN|GR|GS|PL|TS/.test(m.wx)) chips.push({ text: `🌧️ ${decodeWx(m.wx)} at the airport`, hot: /\+|TS/.test(m.wx) });
+    if (m.visM != null && m.visM < 1000) chips.push({ text: '🌫️ Foggy at the airport', hot: true });
+    else if (m.dewp != null && m.temp - m.dewp <= 1 && (m.wspd || 0) <= 5 && night) chips.push({ text: '🌫️ Fog could form' });
+    if (m.temp <= 0) chips.push({ text: '🧊 Below freezing now', hot: true });
+    else if (night && m.temp <= 3 && isClearSky(m) && !chips.some((c) => c.text.includes('Frost'))) chips.push({ text: '🧊 Frost forming' });
+    if (gust >= 40) chips.push({ text: `🌬️ Gusts to ${gust} mph`, hot: true }); else if (gust >= 30) chips.push({ text: `💨 Gusts to ${gust} mph` });
+    const tr = pressureTrend(m, state.history);
+    if (tr && tr.d <= -3.6) chips.push({ text: '📉 Pressure falling fast', hot: true });
+  }
+
   const moon = Astro.moonIllumination(now);
   const events = Astro.upcomingEvents(2, now);
   const tonight = events.filter((e) => localDateKey(e.date) === localDateKey(now) || (e.date - now > 0 && e.date - now < 18 * 36e5));
@@ -350,8 +368,13 @@ function renderInsights(data, info, now) {
     if (e.shower) chips.push({ text: `🌠 ${e.title} tonight`, hot: true });
   }
   if (auroraScore() >= 2) chips.push({ text: '🌌 Aurora possible tonight', hot: true });
-  const clearish = !isOvercast(today.icon) || /sunny/.test(today.icon);
-  if (clearish && rainMax < 1 && moon.fraction < 0.35) chips.push({ text: '✨ Good stargazing tonight' });
+  if (m && night) {
+    // After dark the airport's actual sky beats the day's forecast icon.
+    if (isClearSky(m) && (m.visM == null || m.visM >= 5000)) chips.push({ text: moon.fraction < 0.35 ? '✨ Clear now, great stargazing' : '✨ Clear skies right now', hot: moon.fraction < 0.35 });
+  } else {
+    const clearish = !isOvercast(today.icon) || /sunny/.test(today.icon);
+    if (clearish && rainMax < 1 && moon.fraction < 0.35) chips.push({ text: '✨ Good stargazing tonight' });
+  }
 
   $('insights').replaceChildren(...chips.slice(0, 7).map((c) => el('li', { class: c.hot ? 'hot' : '', text: c.text })));
 }
@@ -365,6 +388,150 @@ function renderForecast(today) {
   ].filter(([, v]) => v);
   $('details').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
   $('forecast').hidden = false;
+}
+
+// ---------- Airport METAR / TAF ----------
+const KT = 1.15078;   // knots -> mph
+const mph = (kt) => (kt == null ? null : Math.round(kt * KT));
+const POINTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const degToCompass = (d) => (typeof d === 'number' ? POINTS[Math.round(d / 22.5) % 16] : d === 'VRB' ? 'Variable' : '');
+const COVER = { FEW: 'Few clouds', SCT: 'Scattered cloud', BKN: 'Mostly cloudy', OVC: 'Overcast', VV: 'Sky obscured',
+  SKC: 'Clear', CLR: 'Clear', NSC: 'Clear', NCD: 'Clear', CAVOK: 'Clear' };
+const WX = { RA: 'rain', DZ: 'drizzle', SN: 'snow', GR: 'hail', GS: 'small hail', PL: 'ice pellets', SG: 'snow grains',
+  IC: 'ice crystals', UP: 'precipitation', BR: 'mist', FG: 'fog', HZ: 'haze', FU: 'smoke', SQ: 'squalls', DU: 'dust', SA: 'sand' };
+const WX_DESC = { SH: (t) => (t ? `${t} showers` : 'showers'), TS: (t) => (t ? `thunderstorms with ${t}` : 'thunderstorms'), FZ: (t) => `freezing ${t}`,
+  MI: (t) => `shallow ${t}`, BC: (t) => `patches of ${t}`, PR: (t) => `partial ${t}`, BL: (t) => `blowing ${t}`, DR: (t) => `drifting ${t}` };
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+// "-SHRA BR" -> "Light rain showers, mist"
+function decodeWx(s) {
+  if (!s) return '';
+  return cap(s.split(/\s+/).map((tok) => {
+    const m = tok.match(/^(-|\+|VC)?(SH|TS|FZ|MI|BC|PR|BL|DR)?((?:[A-Z]{2})*)$/);
+    if (!m) return tok;
+    let txt = (m[3].match(/../g) || []).map((c) => WX[c] || c).join(' and ');
+    if (m[2]) txt = WX_DESC[m[2]](txt);
+    if (m[1] === '-') txt = `light ${txt}`; else if (m[1] === '+') txt = `heavy ${txt}`; else if (m[1] === 'VC') txt = `${txt} nearby`;
+    return txt;
+  }).join(', '));
+}
+const lowestCloud = (clouds = []) => clouds.find((c) => c.base != null && ['FEW', 'SCT', 'BKN', 'OVC', 'VV'].includes(c.cover));
+const ceiling = (clouds = []) => clouds.find((c) => c.base != null && ['BKN', 'OVC', 'VV'].includes(c.cover));
+const isClearSky = (m) => m && (m.cavok || !(m.clouds || []).some((c) => ['SCT', 'BKN', 'OVC', 'VV'].includes(c.cover)));
+function skyText(m) {
+  if (m.wx) return decodeWx(m.wx);
+  if (m.cavok) return 'Clear';
+  const top = (m.clouds || []).reduce((a, c) => (['FEW', 'SCT', 'BKN', 'OVC', 'VV'].indexOf(c.cover) > ['FEW', 'SCT', 'BKN', 'OVC', 'VV'].indexOf(a?.cover) ? c : a), null);
+  return top ? COVER[top.cover] : 'Clear';
+}
+const ft = (n) => `${Number(n).toLocaleString('en-GB')} ft`;
+function visText(v) {
+  if (v == null) return ['–', ''];
+  const km = v >= 10000 ? '10+ km' : v >= 5000 ? `${Math.round(v / 1000)} km` : `${(v / 1000).toFixed(1)} km`;
+  return [km, v >= 10000 ? 'Excellent' : v >= 5000 ? 'Good' : v >= 2000 ? 'Moderate' : v >= 1000 ? 'Poor' : 'Fog'];
+}
+const humidity = (t, d) => Math.round(100 * Math.exp((17.625 * d) / (243.04 + d)) / Math.exp((17.625 * t) / (243.04 + t)));
+function feelsLike(t, windMph) {
+  const v = windMph * 1.609;   // the wind chill formula works in km/h
+  if (t > 10 || v < 4.8) return t;
+  return Math.round(13.12 + 0.6215 * t - 11.37 * v ** 0.16 + 0.3965 * t * v ** 0.16);
+}
+// 3-hour pressure change, from history.json's pressure series plus the latest METAR.
+function pressureTrend(m, h) {
+  const series = ((h && h.pressure) || []).map((p) => ({ t: Date.parse(p.t), v: p.hpa })).filter((p) => p.v != null);
+  const now = Date.parse(m.obsTime);
+  const then = series.filter((p) => p.t <= now - 3 * 36e5).pop();
+  if (!then || now - then.t > 6 * 36e5) return null;
+  const d = m.qnh - then.v;
+  const a = Math.abs(d);
+  const how = a < 0.5 ? 'steady' : `${d > 0 ? 'rising' : 'falling'}${a < 1.6 ? ' slowly' : a < 3.6 ? '' : a < 6 ? ' quickly' : ' very fast'}`;
+  return { d, how, arrow: a < 0.5 ? '→' : d > 0 ? '↑' : '↓' };
+}
+const pressureFeel = (q) => (q >= 1025 ? 'High, settled' : q >= 1010 ? 'Fairly normal' : q >= 995 ? 'Low, unsettled' : 'Very low, stormy');
+
+function metarUsable(m, now = Date.now()) { return m && m.obsTime && m.temp != null && now - Date.parse(m.obsTime) < 3 * 36e5; }
+
+function renderNow(data, h, now) {
+  const m = data.metar, card = $('now-card');
+  if (!m || !m.obsTime) { card.hidden = true; return; }
+  card.hidden = false;
+  const obs = new Date(m.obsTime);
+  const age = now - obs;
+  $('now-sub').textContent = `METAR ${fmtTime(obs)}${age > 90 * 6e4 ? ` · ${fmtDuration(age)} ago` : ''}`;
+
+  const wind = mph(m.wspd), gust = mph(m.wgst);
+  const tiles = [];
+  if (m.temp != null) {
+    const fl = wind != null ? feelsLike(m.temp, wind) : m.temp;
+    tiles.push(['Feels like', fmtT(fl), fl < m.temp ? `${fmtT(m.temp)} with wind chill` : `Air ${fmtT(m.temp)}`]);
+  }
+  if (m.temp != null && m.dewp != null) {
+    const spread = m.temp - m.dewp;
+    tiles.push(['Humidity', `${humidity(m.temp, m.dewp)}%`, `Dew point ${fmtT(m.dewp)}${spread <= 1 ? ' · damp' : ''}`]);
+  }
+  if (m.qnh != null) {
+    const tr = pressureTrend(m, h);
+    tiles.push(['Pressure', `${m.qnh}${tr ? ` ${tr.arrow}` : ''}`, tr ? `hPa · ${tr.how}` : `hPa · ${pressureFeel(m.qnh)}`]);
+  }
+  if (wind != null) {
+    const dir = degToCompass(m.wdir);
+    tiles.push(['Wind', wind ? `${wind} mph` : 'Calm', [wind ? dir : '', gust ? `gusts ${gust}` : ''].filter(Boolean).join(' · ') || ' ']);
+  }
+  const [vis, visWord] = visText(m.visM);
+  tiles.push(['Visibility', vis, visWord]);
+  const low = lowestCloud(m.clouds);
+  tiles.push(['Cloud', m.wx ? decodeWx(m.wx) : skyText(m), low ? `${COVER[low.cover].replace(/ clouds?$/, '')} at ${ft(low.base)}` : m.cavok ? 'None below 5,000 ft' : 'No low cloud']);
+  $('now-tiles').replaceChildren(...tiles.map(([k, v, s]) => el('div', { class: 'tile' },
+    el('span', { class: 'tile-k', text: k }), el('strong', { class: 'tile-v', text: v }), el('span', { class: 'tile-s', text: s }))));
+
+  renderPressure(m, h);
+  renderTaf(data.taf, now);
+  $('raw-metar').textContent = m.raw || '';
+  $('raw-taf').textContent = (data.taf && data.taf.raw) || '';
+}
+
+function renderPressure(m, h) {
+  const pts = ((h && h.pressure) || []).map((p) => ({ t: Date.parse(p.t), v: p.hpa })).filter((p) => p.v != null);
+  const wrap = $('p-wrap'), chart = $('p-chart');
+  if (pts.length < 3) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  const now = Date.now(), from = now - 48 * 36e5;
+  const vs = pts.map((p) => p.v);
+  const lo = Math.min(...vs) - 1, hi = Math.max(...vs) + 1;
+  const L = 34, R = 286, T = 8, B = 56;
+  const x = (t) => L + ((Math.max(t, from) - from) / (now - from)) * (R - L);
+  const y = (v) => B - ((v - lo) / (hi - lo)) * (B - T);
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`).join('');
+  const first = pts[0], last = pts[pts.length - 1];
+  chart.replaceChildren(svg('desc', { id: 'p-desc' }, `Pressure over 48 hours, from ${first.v} to ${last.v} hPa.`),
+    svg('line', { class: 'grid', x1: L, x2: R, y1: B, y2: B }),
+    svg('path', { class: 'line', d }),
+    svg('circle', { class: 'mark', cx: x(last.t), cy: y(last.v), r: 3.5 }),
+    svg('text', { class: 'lbl', x: L - 6, y: y(first.v) + 4, 'text-anchor': 'end' }, String(first.v)),
+    svg('text', { class: 'lbl', x: R + 6, y: y(last.v) + 4 }, String(last.v)));
+  const tr = pressureTrend(m, h);
+  $('p-trend').textContent = `${pressureFeel(m.qnh)}${tr ? ` · ${tr.d > 0 ? '+' : ''}${Math.round(tr.d)} in 3h` : ''}`;
+}
+
+const TAF_CHANGE = { BECMG: 'Becoming', TEMPO: 'At times', FM: 'From' };
+function renderTaf(taf, now) {
+  const wrap = $('taf-wrap');
+  const periods = ((taf && taf.periods) || []).filter((p) => Date.parse(p.to) > now);
+  if (!periods.length) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  $('taf-sub').textContent = `until ${fmtTime(new Date(taf.to))}`;
+  $('taf-list').replaceChildren(...periods.map((p) => {
+    const tag = p.prob ? `${p.prob}% chance` : TAF_CHANGE[p.change] || '';
+    const bits = [];
+    if (p.wspd != null) bits.push(p.wspd ? `${degToCompass(p.wdir)} ${mph(p.wspd)} mph${p.wgst ? `, gusts ${mph(p.wgst)}` : ''}` : 'Calm');
+    if (p.wx) bits.push(decodeWx(p.wx));
+    if (p.visM != null && p.visM < 10000) bits.push(`visibility ${visText(p.visM)[0]}`);
+    const c = ceiling(p.clouds) || lowestCloud(p.clouds);
+    if (c) bits.push(`${COVER[c.cover].toLowerCase()} at ${ft(c.base)}`);
+    return el('li', { class: p.change === 'TEMPO' || p.prob ? 'taf-maybe' : '' },
+      el('span', { class: 'taf-when', text: `${fmtTime(new Date(p.from))}–${fmtTime(new Date(p.to))}` }),
+      el('span', {}, tag ? el('em', { text: `${tag} ` }) : null, cap(bits.join(' · ')) || 'No change'));
+  }));
 }
 
 // ---------- History (from history.json, recorded on node1) ----------
@@ -485,6 +652,8 @@ function renderHistory(h) {
   if (r.coldest) recs.push(`🥶 Coldest ${fmtT(r.coldest.temp)} · ${when(r.coldest.at)}`);
   if (r.warmest) recs.push(`🌡️ Warmest ${fmtT(r.warmest.temp)} · ${when(r.warmest.at)}`);
   if (r.windiest) recs.push(`💨 Windiest ${Math.round(r.windiest.mph)} mph · ${when(r.windiest.at)}`);
+  if (r.gustiest) recs.push(`🌬️ Strongest gust ${Math.round(r.gustiest.mph)} mph · ${when(r.gustiest.at)}`);
+  if (r.pressureLow && r.pressureHigh) recs.push(`🧭 Pressure ${r.pressureLow.hpa}–${r.pressureHigh.hpa} hPa`);
   if (r.warningsIssued) recs.push(`⚠️ ${r.warningsIssued} warning${r.warningsIssued === 1 ? '' : 's'} recorded`);
   $('h-records').replaceChildren(...recs.map((t) => el('li', { text: t })));
 

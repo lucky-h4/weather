@@ -128,6 +128,32 @@ a { color: var(--accent); }
 .warning[open] .w-more { display: none; }
 .w-body { margin-top: 10px; font-size: .95rem; }
 
+/* At the airport (METAR / TAF) */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.tile { display: flex; flex-direction: column; min-width: 0; padding: 9px 10px; border-radius: 14px; background: var(--glass-strong); border: 1px solid var(--edge); }
+.tile-k { font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); }
+.tile-v { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; overflow-wrap: anywhere; }
+.tile-s { font-size: .75rem; color: var(--faint); line-height: 1.3; }
+@media (max-width: 360px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.p-wrap { margin-top: 14px; }
+.p-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.p-chart { width: 100%; height: auto; display: block; overflow: visible; margin-top: 4px; }
+.p-chart .grid { stroke: rgba(255, 255, 255, .14); stroke-width: 1; shape-rendering: crispEdges; }
+.p-chart .line { fill: none; stroke: #c7b8ff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.p-chart .mark { fill: #c7b8ff; stroke: rgba(10, 20, 45, .85); stroke-width: 2; }
+.p-chart .lbl { fill: var(--text); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.taf-title { margin-top: 16px; }
+.taf-title span { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.taf { list-style: none; margin: 0; padding: 0; font-size: .9rem; }
+.taf li { display: grid; grid-template-columns: 6.6rem 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid var(--edge); }
+.taf li:first-child { border-top: 0; padding-top: 0; }
+.taf-when { font-variant-numeric: tabular-nums; color: var(--faint); }
+.taf em { font-style: normal; color: var(--accent); font-weight: 600; }
+.raw { margin-top: 12px; font-size: .85rem; }
+.raw summary { cursor: pointer; color: var(--accent); }
+.raw code { display: block; margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .25); overflow-wrap: anywhere; font-size: .8rem; }
+.raw code:empty { display: none; }
+
 /* Sun */
 .countdown { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 0; flex-wrap: wrap; }
 .cd-label { color: var(--faint); }

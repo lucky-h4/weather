@@ -9,6 +9,51 @@
     "conditions": "Few clouds",
     "wind": "6 mph Northerly"
   },
+  "metar": {
+    "obsTime": "2026-12-03T13:50:00Z",
+    "temp": 8,
+    "dewp": 5,
+    "wdir": 100,
+    "wspd": 11,
+    "wgst": null,
+    "visM": 10000,
+    "qnh": 1036,
+    "cavok": false,
+    "clouds": [
+      {
+        "cover": "FEW",
+        "base": 1700
+      }
+    ],
+    "wx": null,
+    "fltCat": "VFR",
+    "raw": "METAR EGNS 031350Z 10011KT 9999 FEW017 08/05 Q1036 NOSIG"
+  },
+  "taf": {
+    "issued": "2026-12-03T14:00:00Z",
+    "from": "2026-12-03T15:00:00Z",
+    "to": "2026-12-03T22:00:00Z",
+    "raw": "TAF EGNS 031400Z 0315/0322 12014KT 9999 SCT018",
+    "periods": [
+      {
+        "from": "2026-12-03T15:00:00Z",
+        "to": "2026-12-03T22:00:00Z",
+        "change": null,
+        "prob": null,
+        "wdir": 120,
+        "wspd": 14,
+        "wgst": null,
+        "visM": 10000,
+        "wx": null,
+        "clouds": [
+          {
+            "cover": "SCT",
+            "base": 1800
+          }
+        ]
+      }
+    ]
+  },
   "warnings": [
     {
       "level": "yellow",

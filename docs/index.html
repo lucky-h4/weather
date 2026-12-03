@@ -75,6 +75,26 @@
       <ul id="insights" class="chips" aria-label="Today at a glance"></ul>
     </section>
 
+    <!-- Airport observations (METAR) and forecast (TAF) -->
+    <section id="now-card" class="glass" hidden>
+      <div class="card-head"><h2>At the airport</h2><span id="now-sub" class="faint"></span></div>
+      <div id="now-tiles" class="tiles"></div>
+      <div id="p-wrap" class="p-wrap" hidden>
+        <div class="p-head"><span class="small strong">Pressure, last 48 hours</span><span id="p-trend" class="small faint"></span></div>
+        <svg id="p-chart" class="p-chart" viewBox="0 0 320 64" role="img" aria-labelledby="p-desc"><desc id="p-desc"></desc></svg>
+      </div>
+      <div id="taf-wrap" hidden>
+        <h2 class="taf-title">Airport forecast <span id="taf-sub" class="faint"></span></h2>
+        <ul id="taf-list" class="taf"></ul>
+      </div>
+      <details class="raw">
+        <summary>Raw METAR &amp; TAF</summary>
+        <code id="raw-metar"></code>
+        <code id="raw-taf"></code>
+        <p class="faint small">From the Ronaldsway observers via aviationweather.gov. Wind in the raw report is in knots.</p>
+      </details>
+    </section>
+
     <!-- Sun -->
     <section id="sun-card" class="glass" hidden>
       <div class="card-head"><h2 id="sky-title">Sun</h2><span id="daylen" class="faint"></span></div>
