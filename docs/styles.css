@@ -154,6 +154,28 @@ a { color: var(--accent); }
 .raw code { display: block; margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .25); overflow-wrap: anywhere; font-size: .8rem; }
 .raw code:empty { display: none; }
 
+/* Wind at home */
+.hw-row { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.hw-rose { width: 54%; max-width: 230px; flex: none; height: auto; display: block; overflow: visible; }
+.hw-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.hw-head { font-size: 1.1rem; font-weight: 600; line-height: 1.3; }
+@media (max-width: 380px) { .hw-row { flex-direction: column; align-items: stretch; } .hw-rose { width: 78%; margin: 0 auto; } }
+.hw-disc { fill: url(#hwDisc); stroke: rgba(255, 255, 255, .22); stroke-width: 1; }
+.hw-tick { stroke: rgba(255, 255, 255, .35); stroke-width: 1; }
+.hw-tick.major { stroke: rgba(255, 255, 255, .7); stroke-width: 1.5; }
+.hw-cardinal { fill: var(--faint); font-size: 12px; font-weight: 600; }
+.hw-cardinal.n { fill: var(--text); }
+.hw-front { fill: var(--accent); font-size: 8px; font-weight: 700; letter-spacing: .12em; }
+.hw-wall { fill: rgba(255, 255, 255, .16); stroke: rgba(255, 255, 255, .85); stroke-width: 1.4; stroke-linejoin: round; }
+.hw-out { fill: rgba(255, 255, 255, .08); stroke: rgba(255, 255, 255, .5); stroke-width: 1; }
+.hw-roof { fill: none; stroke: rgba(255, 255, 255, .45); stroke-width: 1; stroke-linecap: round; }
+.hw-door { fill: var(--accent); }
+.hw-streak { stroke: #8fd3ff; stroke-opacity: .45; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 10 26;
+  animation: hw-blow 2s linear infinite; }
+@keyframes hw-blow { to { stroke-dashoffset: -36; } }
+.hw-arrow { stroke: #8fd3ff; stroke-width: 3; stroke-linecap: round; }
+.hw-tip { fill: #8fd3ff; filter: drop-shadow(0 0 6px rgba(143, 211, 255, .7)); }
+
 /* Sun */
 .countdown { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 0; flex-wrap: wrap; }
 .cd-label { color: var(--faint); }

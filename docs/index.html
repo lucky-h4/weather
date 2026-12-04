@@ -51,6 +51,9 @@
         <label>GitHub token <span class="faint">(optional – leave blank; not needed)</span>
           <input id="gh-token" name="token" type="password" autocomplete="off" spellcheck="false">
         </label>
+        <label>House faces <span class="faint">(compass degrees out of the front door: 90 = E, 135 = SE, 180 = S)</span>
+          <input id="house-facing" name="facing" type="number" min="0" max="359" step="1" inputmode="numeric" placeholder="127">
+        </label>
         <div class="row">
           <button type="submit" class="btn">Save</button>
           <button type="button" id="setup-cancel" class="btn btn-ghost">Cancel</button>
@@ -93,6 +96,32 @@
         <code id="raw-taf"></code>
         <p class="faint small">From the Ronaldsway observers via aviationweather.gov. Wind in the raw report is in knots.</p>
       </details>
+    </section>
+
+    <!-- Wind at home: the airport wind drawn against the house's footprint -->
+    <section id="home-wind" class="glass" hidden>
+      <div class="card-head"><h2>Wind at home</h2><span id="hw-sub" class="faint"></span></div>
+      <div class="hw-row">
+        <svg id="hw-rose" class="hw-rose" viewBox="0 0 240 240" role="img" aria-labelledby="hw-desc">
+          <desc id="hw-desc"></desc>
+          <defs>
+            <clipPath id="hwClip"><circle cx="120" cy="120" r="103"/></clipPath>
+            <radialGradient id="hwDisc"><stop offset="0" stop-color="#ffffff" stop-opacity=".07"/><stop offset="1" stop-color="#ffffff" stop-opacity=".02"/></radialGradient>
+          </defs>
+          <circle cx="120" cy="120" r="104" class="hw-disc"/>
+          <g id="hw-ticks"></g>
+          <g id="hw-wind" clip-path="url(#hwClip)"></g>
+          <g id="hw-house"></g>
+          <g id="hw-arrow"></g>
+          <g id="hw-labels"></g>
+        </svg>
+        <div class="hw-text">
+          <div id="hw-head" class="hw-head"></div>
+          <div id="hw-wall" class="small"></div>
+          <div id="hw-lee" class="small faint"></div>
+          <div id="hw-later" class="small faint"></div>
+        </div>
+      </div>
     </section>
 
     <!-- Sun -->

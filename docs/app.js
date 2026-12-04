@@ -133,6 +133,7 @@ function render() {
   renderWarnings(data.warnings || []);
   renderHero(data, info, now);
   renderNow(data, state.history, now);
+  renderHomeWind(data, now);
   renderSky(now, info);
   renderSun(now, info);
   renderMoon(now);
@@ -535,6 +536,106 @@ function renderTaf(taf, now) {
   }));
 }
 
+// ---------- Wind at home ----------
+// The house is drawn from above, front wall facing "down" (+y), then rotated so the front points
+// to the facing bearing. The shape is a rough trace of the footprint from the map.
+const KEY_FACING = 'iomw.facing';
+const DEFAULT_FACING = 127;   // measured from the map: front faces the road, SE
+const houseFacing = () => { const v = parseFloat(store.get(KEY_FACING)); return Number.isFinite(v) ? ((v % 360) + 360) % 360 : DEFAULT_FACING; };
+const POINTS8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const deg8 = (d) => POINTS8[Math.round((((d % 360) + 360) % 360) / 45) % 8];
+const angleDiff = (a, b) => ((a - b + 540) % 360) - 180;   // -180..180
+
+function houseShape() {
+  const g = svg('g', { class: 'hw-house' });
+  g.append(
+    svg('rect', { class: 'hw-out', x: -66, y: -6, width: 8, height: 12, rx: 1 }),                 // small outbuilding
+    svg('path', { class: 'hw-wall', d: 'M-58 -14H-40V9H-58Z' }),                                  // stepped end section
+    svg('path', { class: 'hw-wall', d: 'M-40 -14H44V14H-40Z' }),                                  // main house
+    svg('path', { class: 'hw-roof', d: 'M-40 -14L-26 0L-40 14M44 -14L30 0L44 14M-26 0H30M-58 -3H-40' }), // hipped roof lines
+    svg('rect', { class: 'hw-door', x: 4, y: 13, width: 9, height: 4, rx: 1 }));                  // front door
+  return g;
+}
+
+function homeWind(data, now) {
+  const m = metarUsable(data.metar, now) ? data.metar : null;
+  if (m && m.wspd != null) {
+    return { deg: typeof m.wdir === 'number' ? m.wdir : null, mph: mph(m.wspd), gust: mph(m.wgst),
+      src: `Airport · ${fmtTime(new Date(m.obsTime))}` };
+  }
+  const t = todayInfo(now).today;
+  if (!t) return null;
+  const i = POINTS.indexOf(compass(t.windDirection || ''));
+  return { deg: i >= 0 ? i * 22.5 : null, mph: Math.round(parseFloat(t.windSpeed)) || 0, gust: null, src: "Today's forecast" };
+}
+
+function renderHomeWind(data, now) {
+  const w = homeWind(data, now), card = $('home-wind');
+  if (!w) { card.hidden = true; return; }
+  card.hidden = false;
+  const F = houseFacing(), C = 120;
+  $('hw-sub').textContent = w.src;
+
+  // Compass ring: 16 ticks, N/E/S/W labels, and a "front" marker that stays upright.
+  const ticks = [];
+  for (let i = 0; i < 16; i++) {
+    const long = i % 4 === 0;
+    ticks.push(svg('line', { class: long ? 'hw-tick major' : 'hw-tick', x1: C, x2: C, y1: 16, y2: long ? 27 : 22, transform: `rotate(${i * 22.5} ${C} ${C})` }));
+  }
+  $('hw-ticks').replaceChildren(...ticks);
+  const at = (bearing, r) => [C + r * Math.sin((bearing * Math.PI) / 180), C - r * Math.cos((bearing * Math.PI) / 180)];
+  const labels = ['N', 'E', 'S', 'W'].map((t, i) => { const [x, y] = at(i * 90, 88); return svg('text', { class: t === 'N' ? 'hw-cardinal n' : 'hw-cardinal', x, y: y + 4, 'text-anchor': 'middle' }, t); });
+  const [fx, fy] = at(F, 40);
+  labels.push(svg('text', { class: 'hw-front', x: fx, y: fy + 3, 'text-anchor': 'middle' }, 'FRONT'));
+  $('hw-labels').replaceChildren(...labels);
+
+  const house = houseShape();
+  house.setAttribute('transform', `translate(${C} ${C}) rotate(${F - 180}) scale(1.22) translate(11 0)`);
+  $('hw-house').replaceChildren(house);
+
+  // Wind: streaks blowing across the rose and an arrow on the rim, both drawn "from the top" then rotated.
+  const calm = !w.mph || w.mph < 2;
+  const known = w.deg != null && !calm;
+  if (known) {
+    const dur = Math.max(0.5, 3.2 - w.mph / 12).toFixed(2);
+    const streaks = [58, 88, 152, 182].map((x, i) => svg('line', { class: 'hw-streak', x1: x, x2: x, y1: 8, y2: 232, style: `animation-duration:${dur}s;animation-delay:-${(i * 0.37).toFixed(2)}s` }));
+    const g = svg('g', { transform: `rotate(${w.deg} ${C} ${C})` }); g.append(...streaks);
+    $('hw-wind').replaceChildren(g);
+    const a = svg('g', { transform: `rotate(${w.deg} ${C} ${C})` });
+    a.append(svg('path', { class: 'hw-arrow', d: `M${C} 4V38` }), svg('path', { class: 'hw-tip', d: `M${C - 8} 32L${C} 46L${C + 8} 32Z` }));
+    $('hw-arrow').replaceChildren(a);
+  } else {
+    $('hw-wind').replaceChildren(); $('hw-arrow').replaceChildren();
+  }
+
+  // Which wall it's hitting, which side is sheltered, and any change coming in the airport forecast.
+  const walls = { front: `the front (${deg8(F)} side)`, back: `the back (${deg8(F + 180)} side)`, right: `the ${deg8(F + 90)} end`, left: `the ${deg8(F - 90)} end` };
+  const lee = { front: 'back', back: 'front', right: 'left', left: 'right' };
+  let head, wall = '', leeText = '';
+  if (calm) head = 'Calm';
+  else if (!known) head = `Variable · ${w.mph} mph`;
+  else {
+    head = `From the ${degToCompass(w.deg)} · ${w.mph} mph${w.gust ? `, gusts ${w.gust}` : ''}`;
+    const rel = angleDiff(w.deg, F);
+    const side = Math.abs(rel) <= 45 ? 'front' : Math.abs(rel) >= 135 ? 'back' : rel > 0 ? 'right' : 'left';
+    wall = `Blowing onto ${walls[side]}`;
+    leeText = `Sheltered: ${walls[lee[side]]}`;
+  }
+  $('hw-head').textContent = head;
+  $('hw-wall').textContent = wall;
+  $('hw-lee').textContent = leeText;
+  $('hw-desc').textContent = `${head}. ${wall}. The house faces ${deg8(F)} (${Math.round(F)}°).`;
+
+  let later = '';
+  const taf = data.taf;
+  if (taf && taf.periods && known) {
+    const next = taf.periods.find((p) => Date.parse(p.from) > now && p.change !== 'TEMPO' && !p.prob && typeof p.wdir === 'number' && p.wspd != null
+      && (Math.abs(angleDiff(p.wdir, w.deg)) >= 45 || Math.abs(mph(p.wspd) - w.mph) >= 8));
+    if (next) later = `Later: from the ${degToCompass(next.wdir)}, ${mph(next.wspd)} mph${next.wgst ? ` gusting ${mph(next.wgst)}` : ''} from ${fmtTime(new Date(next.from))}`;
+  }
+  $('hw-later').textContent = later;
+}
+
 // ---------- History (from history.json, recorded on node1) ----------
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function svg(tag, attrs = {}, text) {
@@ -851,6 +952,7 @@ async function load() {
 function showSetup(cancellable = true) {
   $('gist-id').value = store.get(KEY_GIST) || '';
   $('gh-token').value = store.get(KEY_TOKEN) || '';
+  $('house-facing').value = store.get(KEY_FACING) || '';
   $('setup-cancel').hidden = !cancellable;
   $('setup').hidden = false;
   $('gist-id').focus();
@@ -866,6 +968,7 @@ function init() {
     const raw = $('gist-id').value.trim(); // bare ID or full gist URL
     store.set(KEY_GIST, raw.split('/').filter(Boolean).pop());
     store.set(KEY_TOKEN, $('gh-token').value.trim());
+    store.set(KEY_FACING, $('house-facing').value.trim());
     $('setup').hidden = true;
     load();
   });
