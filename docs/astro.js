@@ -132,8 +132,38 @@ const Astro = (() => {
   ];
   function phaseName(phase) { const p = PHASES.find(([max]) => phase < max); return { name: p[1], emoji: p[2] }; }
 
-  // Find the next time the moon's phase crosses `target` (0 = new, .5 = full, .25/.75 quarters).
+  // New or full moon number k (k = 0 is the new moon of 6 Jan 2000; k + 0.5 is the following full moon).
+  // Meeus, Astronomical Algorithms ch. 49: good to about a minute, against ~45 min for the moon
+  // position terms above.
+  function meeusPhase(k) {
+    const full = k % 1 !== 0, T = k / 1236.85, d = rad;
+    const jde = 2451550.09766 + 29.530588861 * k + 0.00015437 * T * T - 0.00000015 * T ** 3 + 0.00000000073 * T ** 4;
+    const E = 1 - 0.002516 * T - 0.0000074 * T * T;
+    const M = d * (2.5534 + 29.1053567 * k - 0.0000014 * T * T - 0.00000011 * T ** 3);
+    const Mp = d * (201.5643 + 385.81693528 * k + 0.0107582 * T * T + 0.00001238 * T ** 3 - 0.000000058 * T ** 4);
+    const F = d * (160.7108 + 390.67050284 * k - 0.0016118 * T * T - 0.00000227 * T ** 3 + 0.000000011 * T ** 4);
+    const Om = d * (124.7746 - 1.56375588 * k + 0.0020672 * T * T + 0.00000215 * T ** 3);
+    const c = full
+      ? -0.40614 * sin(Mp) + 0.17302 * E * sin(M) + 0.01614 * sin(2 * Mp) + 0.01043 * sin(2 * F) + 0.00734 * E * sin(Mp - M) - 0.00515 * E * sin(Mp + M) + 0.00209 * E * E * sin(2 * M)
+      : -0.4072 * sin(Mp) + 0.17241 * E * sin(M) + 0.01608 * sin(2 * Mp) + 0.01039 * sin(2 * F) + 0.00739 * E * sin(Mp - M) - 0.00514 * E * sin(Mp + M) + 0.00208 * E * E * sin(2 * M);
+    const rest = -0.00111 * sin(Mp - 2 * F) - 0.00057 * sin(Mp + 2 * F) + 0.00056 * E * sin(2 * Mp + M) - 0.00042 * sin(3 * Mp)
+      + 0.00042 * E * sin(M + 2 * F) + 0.00038 * E * sin(M - 2 * F) - 0.00024 * E * sin(2 * Mp - M) - 0.00017 * sin(Om)
+      - 0.00007 * sin(Mp + 2 * M) + 0.00004 * sin(2 * Mp - 2 * F) + 0.00004 * sin(3 * M) + 0.00003 * sin(Mp + M - 2 * F)
+      + 0.00003 * sin(2 * Mp + 2 * F) - 0.00003 * sin(Mp + M + 2 * F) + 0.00003 * sin(Mp - M + 2 * F) - 0.00002 * sin(Mp - M - 2 * F)
+      - 0.00002 * sin(3 * Mp + M) + 0.00002 * sin(4 * Mp);
+    const jdUtc = jde + c + rest - 69 / 86400;   // TT -> UTC (delta T ~ 69 s)
+    return new Date((jdUtc - 2440587.5) * dayMs);
+  }
+
+  // Next new moon (target 0) or full moon (0.5) after `from`. Other phases use the slower search below.
   function nextPhase(target, from = new Date()) {
+    if (target === 0 || target === 0.5) {
+      let k = Math.floor((from - Date.UTC(2000, 0, 6)) / (29.530588861 * dayMs)) - 1 + target;
+      for (let i = 0; i < 4; i++, k++) { const t = meeusPhase(k); if (t > from) return t; }
+    }
+    return searchPhase(target, from);
+  }
+  function searchPhase(target, from = new Date()) {
     const diff = (t) => { let x = moonIllumination(t).phase - target; if (x < -0.5) x += 1; if (x > 0.5) x -= 1; return x; };
     let a = new Date(from), da = diff(a);
     for (let i = 0; i < 31 * 4; i++) {
@@ -159,10 +189,14 @@ const Astro = (() => {
     { name: 'Ursids', m: 12, d: 22, zhr: 10 },
   ];
 
-  // One-off events. Check timings closer to the date.
+  // One-off events as seen from the Isle of Man (eclipses that can't be seen from here are left out).
+  // Times are approximate and local; check nearer the date.
   const SPECIAL = [
-    { date: '2027-08-02', icon: '🌘', title: 'Partial solar eclipse', detail: 'A small bite out of the Sun, late morning. Never look directly at the Sun.' },
-    { date: '2028-12-31', icon: '🌒', title: 'Total lunar eclipse', detail: 'The Moon turns coppery red. Check timings nearer the date.' },
+    { date: '2027-02-20', icon: '🌕', title: 'Penumbral lunar eclipse', detail: 'Late evening, a faint shading on one side of the full Moon. Subtle, easy to miss.' },
+    { date: '2027-08-02', icon: '🌘', title: 'Partial solar eclipse', detail: 'About a quarter of the Sun covered, greatest around 09:55. Never look directly at the Sun – use eclipse glasses or a pinhole.' },
+    { date: '2028-01-12', icon: '🌒', title: 'Partial lunar eclipse', detail: 'A small bite out of the Moon around 04:00, high in the sky. Shallow, but easy to see.' },
+    { date: '2028-01-26', icon: '🌘', title: 'Partial solar eclipse at sunset', detail: 'About 40% of the Sun covered as it sets in the south-west, around 16:40. Needs a clear, low horizon.' },
+    { date: '2028-12-31', icon: '🌑', title: 'Total lunar eclipse at moonrise', detail: 'The Moon rises in the north-east around 16:00 already red, totality until about 17:30. Needs a clear eastern horizon.' },
   ];
 
   // Equinoxes and solstices: when the Sun's ecliptic longitude crosses a multiple of 90 degrees.
@@ -196,6 +230,23 @@ const Astro = (() => {
     return out;
   }
 
+  // Traditional names, except the Harvest Moon is the full moon nearest the September equinox
+  // (so sometimes in October) and the Hunter's Moon is the one after it.
+  function moonName(full) {
+    const y = full.getFullYear();
+    const eq = seasons(new Date(y, 8, 15), new Date(y, 9, 1)).find((s) => s.title === 'September equinox');
+    if (eq) {
+      const first = nextPhase(0.5, new Date(eq.date.valueOf() - 30 * dayMs));
+      const second = nextPhase(0.5, new Date(first.valueOf() + dayMs));
+      const harvest = Math.abs(first - eq.date) <= Math.abs(second - eq.date) ? first : second;
+      if (Math.abs(full - harvest) < dayMs) return 'Harvest';
+      const hunter = nextPhase(0.5, new Date(harvest.valueOf() + dayMs));
+      if (Math.abs(full - hunter) < dayMs) return "Hunter's";
+      if (full.getMonth() === 8) return 'Corn';
+    }
+    return MOON_NAMES[full.getMonth()];
+  }
+
   const moonLabel = (f) => f < 0.25 ? 'dark skies' : f < 0.6 ? 'some moonlight' : 'bright moon';
 
   /** Upcoming sky events between now and `days` ahead, soonest first. */
@@ -211,7 +262,7 @@ const Astro = (() => {
       if (!full || full > to) break;
       const dist = moonIllumination(full).distance;
       const supermoon = dist < 362000;
-      events.push({ date: full, icon: '🌕', title: `${supermoon ? 'Supermoon: ' : ''}${MOON_NAMES[full.getMonth()]} Moon`,
+      events.push({ date: full, icon: '🌕', title: `${supermoon ? 'Supermoon: ' : ''}${moonName(full)} Moon`,
         detail: `Full moon ${fmtTime(full)}${supermoon ? ', bigger and brighter than usual' : ''}`, supermoon });
       t = new Date(full.valueOf() + 5 * dayMs);
     }
