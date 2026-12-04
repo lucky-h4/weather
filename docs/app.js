@@ -330,6 +330,20 @@ function renderAurora() {
     .filter(Boolean).join(' · ');
 }
 
+// "Raining since 09:50" / "Dry since 14:20" / "Dry for 3 days", from the METAR weather codes
+// summarised in history.json (only while that summary is recent).
+function rainSpellText(h, now) {
+  const r = h && h.rain;
+  if (!r || now - Date.parse(r.at) > 3 * 36e5) return null;
+  const since = new Date(r.since);
+  const when = localDateKey(since) === localDateKey(now) ? fmtTime(since) : `${since.toLocaleDateString('en-GB', { weekday: 'short' })} ${fmtTime(since)}`;
+  if (r.now) return { text: `☔ Raining since ${when}` };
+  if (r.justStopped) return { text: '🌦️ Rain just stopped' };
+  if (r.sinceStart) return null;
+  const days = Math.floor((now - since) / 864e5);
+  return { text: days >= 2 ? `🌤️ Dry for ${days} days` : `🌤️ Dry since ${when}` };
+}
+
 function renderInsights(data, info, now) {
   const { today } = info;
   const chips = [];
@@ -337,6 +351,8 @@ function renderInsights(data, info, now) {
     const what = (w.heading || '').split(':').pop().trim();
     chips.push({ text: `⚠️ ${w.level[0].toUpperCase() + w.level.slice(1)} warning${what ? ': ' + what : ''}`, hot: true });
   }
+  const rainChip = rainSpellText(state.history, now);
+  if (rainChip) chips.push(rainChip);
   const min = parseFloat(today.minTemp), max = parseFloat(today.maxTemp), wind = parseFloat(today.windSpeed);
   const rainMax = Math.max(0, ...String(today.rainfall || '').split(/[^\d.]+/).map(Number).filter((n) => !isNaN(n)));
   if (min <= 0) chips.push({ text: '🧊 Frost likely' }); else if (min <= 2) chips.push({ text: '🥶 Chilly night' });
@@ -907,6 +923,7 @@ function renderHistory(h) {
   if (r.windiest) recs.push(`💨 Windiest ${Math.round(r.windiest.mph)} mph · ${when(r.windiest.at)}`);
   if (r.gustiest) recs.push(`🌬️ Strongest gust ${Math.round(r.gustiest.mph)} mph · ${when(r.gustiest.at)}`);
   if (r.pressureLow && r.pressureHigh) recs.push(`🧭 Pressure ${r.pressureLow.hpa}–${r.pressureHigh.hpa} hPa`);
+  if (r.wettest && r.wettest.hours) recs.push(`🌧️ Wettest day ${r.wettest.hours}h of rain · ${new Date(r.wettest.date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`);
   if (r.warningsIssued) recs.push(`⚠️ ${r.warningsIssued} warning${r.warningsIssued === 1 ? '' : 's'} recorded`);
   $('h-records').replaceChildren(...recs.map((t) => el('li', { text: t })));
 
@@ -920,7 +937,8 @@ function renderHistory(h) {
     return el('tr', {},
       dayCell,
       el('td', { text: `${fmtT(d.min)} – ${fmtT(d.max)}${isToday ? ' so far' : ''}` }),
-      el('td', { class: 'fc', text: d.forecastMax != null ? `${fmtT(d.forecastMin)} – ${fmtT(d.forecastMax)}` : '–' }));
+      el('td', { class: 'fc', text: d.forecastMax != null ? `${fmtT(d.forecastMin)} – ${fmtT(d.forecastMax)}` : '–' }),
+      el('td', { class: d.rainHours ? 'rain' : 'fc', text: d.rainHours == null ? '–' : d.rainHours ? `${d.rainHours}h` : 'Dry' }));
   }));
   $('h-days-wrap').hidden = days.length === 0;
 

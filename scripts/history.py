@@ -127,6 +127,46 @@ def with_gaps(points: list, gap: timedelta) -> list:
     return out
 
 
+PRECIP = re.compile(r"RA|DZ|SN|SG|GR|GS|PL|UP")
+RECENT = re.compile(r"\sRE(?:SH|TS|FZ)?(?:RA|DZ|SN|GR|GS|PL)")
+
+
+def is_wet(wx) -> bool:
+    """True if a METAR weather group has precipitation at the airport (VC = nearby doesn't count)."""
+    return bool(wx) and any(PRECIP.search(tok) for tok in wx.split() if not tok.startswith("VC"))
+
+
+def rain_summary(db: sqlite3.Connection, now: datetime) -> tuple:
+    """Hours of rain per local day, and the current spell, from the METAR weather groups.
+    METARs say whether it's raining, not how much, so this counts time, not millimetres.
+    Each report stands for the time until the next one, capped at an hour."""
+    reports = [(local(o), wx, raw or "") for o, wx, raw in db.execute("SELECT obs, wx, raw FROM metar ORDER BY obs")]
+    by_day, covered = {}, set()
+    utc = lambda d: d.astimezone(timezone.utc)
+    for i, (t, wx, _) in enumerate(reports):
+        covered.add(t.date())
+        nxt = reports[i + 1][0] if i + 1 < len(reports) else min(now, t + timedelta(minutes=30))
+        span = min(utc(nxt) - utc(t), timedelta(hours=1))
+        if is_wet(wx) and span.total_seconds() > 0:
+            by_day[t.date()] = by_day.get(t.date(), 0) + span.total_seconds() / 3600
+    spell = None
+    if reports:
+        last_t, last_wx, last_raw = reports[-1]
+        wet_now = is_wet(last_wx)
+        i = len(reports) - 1
+        if wet_now:   # walk back to the start of this wet spell
+            while i > 0 and is_wet(reports[i - 1][1]) and utc(reports[i][0]) - utc(reports[i - 1][0]) <= METAR_GAP:
+                i -= 1
+            since, from_start = reports[i][0], False
+        else:         # walk back to the first dry report after the last wet one
+            while i > 0 and not is_wet(reports[i - 1][1]):
+                i -= 1
+            since, from_start = reports[i][0], i == 0
+        spell = {"now": wet_now, "since": since.isoformat(), "sinceStart": from_start,
+                 "justStopped": not wet_now and bool(RECENT.search(" " + last_raw)), "at": last_t.isoformat()}
+    return by_day, covered, spell
+
+
 def summarise(db: sqlite3.Connection, now: datetime) -> dict:
     rows = [(local(ts), t, c, wm) for ts, t, c, wm in
             db.execute("SELECT ts, temp, conditions, wind_mph FROM obs ORDER BY ts")]
@@ -145,6 +185,8 @@ def summarise(db: sqlite3.Connection, now: datetime) -> dict:
     cutoff = now - timedelta(hours=HOURS)
     hours = [{"t": t.isoformat(timespec="seconds"), "temp": v} for t, v in series if t >= cutoff]
     pressure = thin([(t, q) for t, _, _, _, _, q in metars if t >= cutoff and q is not None], "hpa")
+
+    rain_by_day, rain_covered, rain_spell = rain_summary(db, now)
 
     # Last 14 days: observed range vs the forecast issued before noon that day.
     days = []
@@ -173,6 +215,8 @@ def summarise(db: sqlite3.Connection, now: datetime) -> dict:
             "forecastMax": fc[0] if fc else None, "forecastMin": fc[1] if fc else None,
             "icon": fc[2] if fc else None,
             "warnings": levels,
+            # Hours of rain or drizzle at the airport (to the nearest half hour); null before the METARs.
+            "rainHours": round(rain_by_day.get(day, 0) * 2) / 2 if day in rain_covered else None,
         })
 
     records = {}
@@ -196,6 +240,9 @@ def summarise(db: sqlite3.Connection, now: datetime) -> dict:
             hi_q, lo_q = max(qs, key=lambda o: o[1]), min(qs, key=lambda o: o[1])
             records["pressureHigh"] = {"hpa": hi_q[1], "at": hi_q[0].isoformat()}
             records["pressureLow"] = {"hpa": lo_q[1], "at": lo_q[0].isoformat()}
+    if rain_by_day:
+        wd, wh = max(rain_by_day.items(), key=lambda o: o[1])
+        records["wettest"] = {"hours": round(wh * 2) / 2, "date": wd.isoformat()}
     records["warningsIssued"] = db.execute("SELECT COUNT(*) FROM warning").fetchone()[0]
 
     return {
@@ -206,6 +253,7 @@ def summarise(db: sqlite3.Connection, now: datetime) -> dict:
         "metarSince": metars[0][0].isoformat() if metars else None,
         "hours": hours,
         "pressure": pressure,
+        "rain": rain_spell,
         "days": days,
         "records": records,
     }

@@ -1,14 +1,10 @@
 {
- "generatedAt": "2026-12-04T11:43:26Z",
+ "generatedAt": "2026-12-04T12:08:49Z",
  "since": "2026-11-19T15:54:11+00:00",
- "observations": 1274,
- "metars": 434,
+ "observations": 1276,
+ "metars": 435,
  "metarSince": "2026-11-23T07:20:00+00:00",
  "hours": [
-  {
-   "t": "2026-12-02T11:50:00+00:00",
-   "temp": 9.0
-  },
   {
    "t": "2026-12-02T12:20:00+00:00",
    "temp": 10.0
@@ -324,13 +320,13 @@
   {
    "t": "2026-12-04T11:20:00+00:00",
    "temp": 10.0
+  },
+  {
+   "t": "2026-12-04T11:50:00+00:00",
+   "temp": 10.0
   }
  ],
  "pressure": [
-  {
-   "t": "2026-12-02T11:50:00+00:00",
-   "hpa": 1024.0
-  },
   {
    "t": "2026-12-02T12:20:00+00:00",
    "hpa": 1024.0
@@ -454,8 +450,19 @@
   {
    "t": "2026-12-04T11:20:00+00:00",
    "hpa": 1034.0
+  },
+  {
+   "t": "2026-12-04T11:50:00+00:00",
+   "hpa": 1033.0
   }
  ],
+ "rain": {
+  "now": false,
+  "since": "2026-12-01T22:50:00+00:00",
+  "sinceStart": false,
+  "justStopped": false,
+  "at": "2026-12-04T11:50:00+00:00"
+ },
  "days": [
   {
    "date": "2026-11-21",
@@ -468,7 +475,8 @@
    "icon": "sunny-intervals",
    "warnings": [
     "yellow"
-   ]
+   ],
+   "rainHours": null
   },
   {
    "date": "2026-11-22",
@@ -481,7 +489,8 @@
    "icon": "sunny-intervals",
    "warnings": [
     "yellow"
-   ]
+   ],
+   "rainHours": null
   },
   {
    "date": "2026-11-23",
@@ -494,7 +503,8 @@
    "icon": "sunny-intervals",
    "warnings": [
     "yellow"
-   ]
+   ],
+   "rainHours": 3.0
   },
   {
    "date": "2026-11-24",
@@ -508,7 +518,8 @@
    "warnings": [
     "amber",
     "yellow"
-   ]
+   ],
+   "rainHours": 18.5
   },
   {
    "date": "2026-11-25",
@@ -521,7 +532,8 @@
    "icon": "white-cloud",
    "warnings": [
     "yellow"
-   ]
+   ],
+   "rainHours": 2.0
   },
   {
    "date": "2026-11-26",
@@ -534,7 +546,8 @@
    "icon": "grey-cloud",
    "warnings": [
     "yellow"
-   ]
+   ],
+   "rainHours": 2.5
   },
   {
    "date": "2026-11-27",
@@ -547,7 +560,8 @@
    "icon": "sunny-spells",
    "warnings": [
     "yellow"
-   ]
+   ],
+   "rainHours": 0.0
   },
   {
    "date": "2026-11-28",
@@ -560,7 +574,8 @@
    "icon": "heavy-rain",
    "warnings": [
     "yellow"
-   ]
+   ],
+   "rainHours": 9.0
   },
   {
    "date": "2026-11-29",
@@ -571,7 +586,8 @@
    "forecastMax": 11.0,
    "forecastMin": 5.0,
    "icon": "sunny-spells",
-   "warnings": []
+   "warnings": [],
+   "rainHours": 1.0
   },
   {
    "date": "2026-11-30",
@@ -584,7 +600,8 @@
    "icon": "heavy-rain",
    "warnings": [
     "yellow"
-   ]
+   ],
+   "rainHours": 12.5
   },
   {
    "date": "2026-12-01",
@@ -597,7 +614,8 @@
    "icon": "heavy-rain",
    "warnings": [
     "yellow"
-   ]
+   ],
+   "rainHours": 8.0
   },
   {
    "date": "2026-12-02",
@@ -610,7 +628,8 @@
    "icon": "sunny-spells",
    "warnings": [
     "yellow"
-   ]
+   ],
+   "rainHours": 0.0
   },
   {
    "date": "2026-12-03",
@@ -623,7 +642,8 @@
    "icon": "sunny",
    "warnings": [
     "yellow"
-   ]
+   ],
+   "rainHours": 0.0
   },
   {
    "date": "2026-12-04",
@@ -634,7 +654,8 @@
    "forecastMax": 12.0,
    "forecastMin": 8.0,
    "icon": "sunny-intervals",
-   "warnings": []
+   "warnings": [],
+   "rainHours": 0.0
   }
  ],
  "records": {
@@ -661,6 +682,10 @@
   "pressureLow": {
    "hpa": 1003.0,
    "at": "2026-12-01T12:50:00+00:00"
+  },
+  "wettest": {
+   "hours": 18.5,
+   "date": "2026-11-24"
   },
   "warningsIssued": 13
  }

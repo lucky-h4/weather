@@ -251,6 +251,8 @@ a { color: var(--accent); }
 .h-days th, .h-table th { text-align: left; font-weight: 600; color: var(--faint); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; padding: 0 0 4px; }
 .h-days td, .h-table td { padding: 6px 0; border-top: 1px solid var(--edge); }
 .h-days td.fc { color: var(--faint); }
+.h-days td.rain { color: var(--accent); font-weight: 600; }
+.h-days th:last-child, .h-days td:last-child { text-align: right; }
 .h-days .w-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 6px; background: var(--yellow); vertical-align: 1px; }
 .h-days .w-dot.amber { background: var(--amber); } .h-days .w-dot.red { background: var(--red); }
 .h-table { margin-top: 10px; font-size: .85rem; }
