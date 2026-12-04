@@ -546,14 +546,16 @@ const POINTS8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const deg8 = (d) => POINTS8[Math.round((((d % 360) + 360) % 360) / 45) % 8];
 const angleDiff = (a, b) => ((a - b + 540) % 360) - 180;   // -180..180
 
+// Traced from the map (units ≈ map pixels): x runs along the house, NE end at +x, SW end at -x;
+// the back wall (NW) is straight, and the front (SE) steps out where the SW half is wider.
 function houseShape() {
   const g = svg('g', { class: 'hw-house' });
   g.append(
-    svg('rect', { class: 'hw-out', x: -66, y: -6, width: 8, height: 12, rx: 1 }),                 // small outbuilding
-    svg('path', { class: 'hw-wall', d: 'M-58 -14H-40V9H-58Z' }),                                  // stepped end section
-    svg('path', { class: 'hw-wall', d: 'M-40 -14H44V14H-40Z' }),                                  // main house
-    svg('path', { class: 'hw-roof', d: 'M-40 -14L-26 0L-40 14M44 -14L30 0L44 14M-26 0H30M-58 -3H-40' }), // hipped roof lines
-    svg('rect', { class: 'hw-door', x: 4, y: 13, width: 9, height: 4, rx: 1 }));                  // front door
+    svg('rect', { class: 'hw-out', x: -85, y: -4, width: 12, height: 12, rx: 1 }),                // outbuilding off the SW end
+    svg('path', { class: 'hw-wall', d: 'M61 -19V5H-3V19H-60V-19Z' }),                             // footprint
+    svg('path', { class: 'hw-roof', d: 'M61 -19L49 -7L61 5M49 -7H-3' +                            // NE wing: hipped, ridge to the join
+      'M-3 -19L-22 0L-3 19M-22 0H-41M-60 -19L-41 0L-60 19' }),                                     // SW wing: hipped
+    svg('rect', { class: 'hw-door', x: 20, y: 4, width: 9, height: 4, rx: 1 }));                  // front door
   return g;
 }
 
@@ -585,12 +587,12 @@ function renderHomeWind(data, now) {
   $('hw-ticks').replaceChildren(...ticks);
   const at = (bearing, r) => [C + r * Math.sin((bearing * Math.PI) / 180), C - r * Math.cos((bearing * Math.PI) / 180)];
   const labels = ['N', 'E', 'S', 'W'].map((t, i) => { const [x, y] = at(i * 90, 88); return svg('text', { class: t === 'N' ? 'hw-cardinal n' : 'hw-cardinal', x, y: y + 4, 'text-anchor': 'middle' }, t); });
-  const [fx, fy] = at(F, 40);
+  const [fx, fy] = at(F, 34);
   labels.push(svg('text', { class: 'hw-front', x: fx, y: fy + 3, 'text-anchor': 'middle' }, 'FRONT'));
   $('hw-labels').replaceChildren(...labels);
 
   const house = houseShape();
-  house.setAttribute('transform', `translate(${C} ${C}) rotate(${F - 180}) scale(1.22) translate(11 0)`);
+  house.setAttribute('transform', `translate(${C} ${C}) rotate(${F - 180}) scale(0.92) translate(12 0)`);
   $('hw-house').replaceChildren(house);
 
   // Wind: streaks blowing across the rose and an arrow on the rim, both drawn "from the top" then rotated.
@@ -710,6 +712,10 @@ function renderHistory(h) {
       if (i) gaps += `M${xy(runs[i - 1][runs[i - 1].length - 1])}L${xy(s[0])}`;
     });
     chart.append(svg('path', { class: 'area', d: area }), svg('path', { class: 'line-gap', d: gaps }), svg('path', { class: 'line', d }));
+    // A small dot for every reading, so a steady spell shows its readings rather than a bare line.
+    const dots = svg('g', { class: 'dots' });
+    dots.append(...vis.map((p) => svg('circle', { cx: x(p.t).toFixed(1), cy: y(p.v).toFixed(1), r: 1.6 })));
+    chart.append(dots);
 
     // Direct labels: low, high and latest only.
     const lowP = vis.reduce((a, b) => (b.v < a.v ? b : a)), highP = vis.reduce((a, b) => (b.v > a.v ? b : a)), last = vis[vis.length - 1];
@@ -718,8 +724,10 @@ function renderHistory(h) {
       chart.append(svg('circle', { class: 'mark', cx: x(p.t), cy: y(p.v), r: 4 }),
         svg('text', { class: 'lbl', x: px, y: y(p.v) + (above ? -9 : 17), 'text-anchor': 'middle' }, text));
     };
-    if (highP !== last) label(highP, fmtT(highP.v), true);
-    if (lowP !== last && lowP !== highP) label(lowP, fmtT(lowP.v), false);
+    // Skip a high/low label that the latest one already covers (same value, or close enough to collide).
+    const clash = (p) => p === last || p.v === last.v || Math.abs(x(p.t) - x(last.t)) < 28;
+    if (!clash(highP)) label(highP, fmtT(highP.v), true);
+    if (!clash(lowP) && lowP !== highP) label(lowP, fmtT(lowP.v), false);
     // Put the latest label on the side away from the incoming line.
     const prev = vis[vis.length - 2];
     label(last, fmtT(last.v), prev ? prev.v <= last.v : last.v < (lo + hi) / 2);

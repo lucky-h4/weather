@@ -140,10 +140,10 @@ def summarise(db: sqlite3.Connection, now: datetime) -> dict:
     series = with_gaps(site, GAP) + with_gaps([(t, v) for t, v, *_ in metars], METAR_GAP)
     temps = [(t, v) for t, v in series if v is not None]
 
-    # Last 48 hours: every reading (so the chart's low/high match the records). Missing readings
-    # stay as null so the app can tell a real gap from a long spell of the same temperature.
+    # Last 48 hours: every reading, repeats included, so the chart can mark each one (about 70
+    # METARs). Missing readings stay as null so the app can tell a real gap from a steady spell.
     cutoff = now - timedelta(hours=HOURS)
-    hours = thin([(t, v) for t, v in series if t >= cutoff], "temp")
+    hours = [{"t": t.isoformat(timespec="seconds"), "temp": v} for t, v in series if t >= cutoff]
     pressure = thin([(t, q) for t, _, _, _, _, q in metars if t >= cutoff and q is not None], "hpa")
 
     # Last 14 days: observed range vs the forecast issued before noon that day.
