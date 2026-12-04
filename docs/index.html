@@ -78,6 +78,19 @@
       <ul id="insights" class="chips" aria-label="Today at a glance"></ul>
     </section>
 
+    <!-- Forecast text -->
+    <section id="forecast" class="glass" hidden>
+      <h2>Today's forecast</h2>
+      <div id="forecast-text" class="prose"></div>
+      <dl id="details" class="details"></dl>
+    </section>
+
+    <!-- Next days -->
+    <section id="days" class="glass" hidden>
+      <h2>Next few days</h2>
+      <ul id="days-list" class="days"></ul>
+    </section>
+
     <!-- Airport observations (METAR) and forecast (TAF) -->
     <section id="now-card" class="glass" hidden>
       <div class="card-head"><h2>At the airport</h2><span id="now-sub" class="faint"></span></div>
@@ -189,13 +202,6 @@
       </section>
     </div>
 
-    <!-- Forecast text -->
-    <section id="forecast" class="glass" hidden>
-      <h2>Today's forecast</h2>
-      <div id="forecast-text" class="prose"></div>
-      <dl id="details" class="details"></dl>
-    </section>
-
     <!-- History (recorded by node1 every 15 minutes) -->
     <section id="history" class="glass" hidden>
       <div class="card-head"><h2>Last 24 hours</h2><span id="h-sub" class="faint"></span></div>
@@ -222,12 +228,6 @@
     <section id="events" class="glass" hidden>
       <h2>Sky calendar</h2>
       <ul id="events-list" class="events"></ul>
-    </section>
-
-    <!-- Next days -->
-    <section id="days" class="glass" hidden>
-      <h2>Next few days</h2>
-      <ul id="days-list" class="days"></ul>
     </section>
 
     <footer id="meta" class="meta"></footer>
