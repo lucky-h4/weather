@@ -38,6 +38,12 @@ const Astro = (() => {
     const lw = rad * -lng, phi = rad * lat, d = toDays(date), c = sunCoords(d);
     return altitude(siderealTime(d, lw) - c.ra, phi, c.dec) / rad;
   }
+  /** Sun position: altitude in degrees and azimuth as a compass bearing (0 = N, 90 = E). */
+  function sunPosition(date, lat = LAT, lng = LNG) {
+    const lw = rad * -lng, phi = rad * lat, d = toDays(date), c = sunCoords(d), H = siderealTime(d, lw) - c.ra;
+    const az = atan(sin(H), cos(H) * sin(phi) - tan(c.dec) * cos(phi)) / rad;   // from south, west positive
+    return { altitude: altitude(H, phi, c.dec) / rad, azimuth: (az + 180 + 360) % 360 };
+  }
 
   // ---- Sun times ----
   const J0 = 0.0009;
@@ -238,5 +244,5 @@ const Astro = (() => {
 
   const fmtTime = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
-  return { LAT, LNG, sunTimes, sunAltitude, moonAltitude: (d) => moonAltitude(d) / rad, moonIllumination, moonTimes, phaseName, nextPhase, upcomingEvents };
+  return { LAT, LNG, sunTimes, sunAltitude, sunPosition, moonAltitude: (d) => moonAltitude(d) / rad, moonIllumination, moonTimes, phaseName, nextPhase, upcomingEvents };
 })();

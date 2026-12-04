@@ -432,7 +432,7 @@ function visText(v) {
   const km = v >= 10000 ? '10+ km' : v >= 5000 ? `${Math.round(v / 1000)} km` : `${(v / 1000).toFixed(1)} km`;
   return [km, v >= 10000 ? 'Excellent' : v >= 5000 ? 'Good' : v >= 2000 ? 'Moderate' : v >= 1000 ? 'Poor' : 'Fog'];
 }
-const humidity = (t, d) => Math.round(100 * Math.exp((17.625 * d) / (243.04 + d)) / Math.exp((17.625 * t) / (243.04 + t)));
+const humidity = (t, d) => Math.min(100, Math.round(100 * Math.exp((17.625 * d) / (243.04 + d)) / Math.exp((17.625 * t) / (243.04 + t))));
 function feelsLike(t, windMph) {
   const v = windMph * 1.609;   // the wind chill formula works in km/h
   if (t > 10 || v < 4.8) return t;
@@ -555,8 +555,146 @@ function houseShape() {
     svg('path', { class: 'hw-wall', d: 'M61 -19V5H-3V19H-60V-19Z' }),                             // footprint
     svg('path', { class: 'hw-roof', d: 'M61 -19L49 -7L61 5M49 -7H-3' +                            // NE wing: hipped, ridge to the join
       'M-3 -19L-22 0L-3 19M-22 0H-41M-60 -19L-41 0L-60 19' }),                                     // SW wing: hipped
-    svg('rect', { class: 'hw-door', x: 20, y: 4, width: 9, height: 4, rx: 1 }));                  // front door
+    svg('rect', { class: 'hw-door', x: 20, y: 4, width: 9, height: 4, rx: 1 }),                   // front door
+    // Walls that light up when the sun is on them.
+    svg('path', { class: 'hw-lit', 'data-wall': 'front', d: 'M61 5H-3V19H-60' }),
+    svg('path', { class: 'hw-lit', 'data-wall': 'back', d: 'M61 -19H-60' }),
+    svg('path', { class: 'hw-lit', 'data-wall': 'left', d: 'M61 -19V5' }),                        // NE end (F - 90)
+    svg('path', { class: 'hw-lit', 'data-wall': 'right', d: 'M-60 -19V19' }));                    // SW end (F + 90)
   return g;
+}
+
+// ---------- Sun on the house, drying, frost ----------
+const WALL_OFFSET = { front: 0, right: 90, back: 180, left: -90 };   // outward bearing = facing + offset
+const GARDEN = ['front', 'left'];                                     // the garden is to the front and the NE end
+const sunLit = (pos, F, wall) => pos.altitude > 2 && Math.abs(angleDiff(pos.azimuth, F + WALL_OFFSET[wall])) < 85;
+const wallName = (wall, F) => ({ front: 'the front', back: 'the back', right: `the ${deg8(F + 90)} end`, left: `the ${deg8(F - 90)} end` })[wall];
+const gardenName = (wall, F) => (wall === 'front' ? 'Front garden' : `${deg8(F - 90)} side`);
+
+// When each wall is in sun on a given day: { wall: [{ from, to }] }, sampled every 5 minutes.
+function sunSchedule(day, F) {
+  const start = new Date(day); start.setHours(0, 0, 0, 0);
+  const out = { front: [], right: [], back: [], left: [] };
+  const open = {};
+  for (let t = start.valueOf(); t <= start.valueOf() + 864e5; t += 5 * 6e4) {
+    const pos = Astro.sunPosition(new Date(t));
+    for (const w of Object.keys(out)) {
+      const on = sunLit(pos, F, w);
+      if (on && !open[w]) open[w] = t;
+      if (!on && open[w]) { out[w].push({ from: new Date(open[w]), to: new Date(t) }); open[w] = 0; }
+    }
+  }
+  return out;
+}
+
+function sunOnHouse(now, info, F) {
+  const pos = Astro.sunPosition(now);
+  const up = pos.altitude > 0;
+  const afterSunset = now > info.sunset;
+  const day = new Date(now); if (afterSunset) day.setDate(day.getDate() + 1);
+  const sched = sunSchedule(day, F);
+  const when = afterSunset ? ' tomorrow' : '';
+  const lit = Object.keys(WALL_OFFSET).filter((w) => sunLit(pos, F, w));
+  let title;
+  if (lit.length) title = `Sun on ${lit.map((w) => wallName(w, F)).join(' and ')}`;
+  else if (up) title = 'Sun too low to reach the house';
+  else {
+    const rise = afterSunset ? info.nextSunrise : info.sunrise;
+    const rp = Astro.sunPosition(rise);
+    const facing = Object.keys(WALL_OFFSET).reduce((a, w) => (Math.abs(angleDiff(rp.azimuth, F + WALL_OFFSET[w])) < Math.abs(angleDiff(rp.azimuth, F + WALL_OFFSET[a])) ? w : a), 'front');
+    title = `Sun rises ${fmtTime(rise)}${when}, out ${facing === 'front' ? 'of the front windows' : `past ${wallName(facing, F)}`}`;
+  }
+  const lines = GARDEN.map((w) => {
+    const spans = sched[w], name = gardenName(w, F);
+    const nowSpan = spans.find((s) => s.from <= now && now < s.to);
+    if (nowSpan) return `${name} in sun until ${fmtTime(nowSpan.to)}`;
+    const next = spans.find((s) => s.from > now);
+    if (next) return `${name}: sun ${fmtTime(next.from)}–${fmtTime(next.to)}${when}`;
+    const past = spans[spans.length - 1];
+    if (past) return `${name}: sun finished at ${fmtTime(past.to)}`;
+    return `${name}: no direct sun${when || ' today'}`;
+  });
+  return { pos, up, lit, title, detail: lines.join(' · ') };
+}
+
+const PRECIP = /RA|DZ|SN|SG|GR|GS|PL|SH|TS/;
+function dryingVerdict(data, info, now) {
+  const m = metarUsable(data.metar, now) ? data.metar : null;
+  const late = now > new Date(info.sunset.valueOf() - 75 * 6e4);
+  const early = now < new Date(info.sunrise.valueOf() + 60 * 6e4);   // night air is always damp: use the forecast
+  if (late || early || !m || m.dewp == null) {
+    // Too late for today, too early, or no live reading: judge tomorrow (or today) from the forecast.
+    const d = late ? info.days[info.idx + 1] : info.today;
+    if (!d) return null;
+    const rain = Math.max(0, ...String(d.rainfall || '').split(/[^\d.]+/).map(Number).filter((n) => !isNaN(n)));
+    const wind = parseFloat(d.windSpeed) || 0;
+    const score = (rain < 0.5 ? 2 : rain <= 2 ? 1 : -2)   // "0-2 mm" counts as a few spots, not a wet day + (wind >= 15 ? 2 : wind >= 7 ? 1 : 0) + (/sunny|clear/.test(d.icon) ? 1 : 0);
+    const word = score >= 4 ? 'Great' : score >= 3 ? 'Good' : score >= 2 ? 'Fair' : 'Poor';
+    return { title: `${late ? 'Tomorrow: ' : early ? 'Today: ' : ''}${word} drying ${word === 'Poor' ? 'weather' : 'day'}`,
+      detail: `${rain ? `${d.rainfall} mm rain` : 'Dry'} · ${wind} mph wind (forecast)`, good: score >= 3 };
+  }
+  const rh = humidity(m.temp, m.dewp), wind = mph(m.wspd) || 0;
+  const score = (rh < 70 ? 2 : rh < 85 ? 1 : rh >= 92 ? -1 : 0) + (wind >= 18 ? 2 : wind >= 10 ? 1 : 0) + (m.temp >= 12 ? 1 : 0)
+    + (/sunny|clear/.test(info.today.icon || '') ? 1 : 0);
+  const detail = `${rh}% humidity · ${wind} mph · dusk ${fmtTime(info.sunset)}`;
+  if (m.wx && PRECIP.test(m.wx)) return { title: 'Poor drying – raining now', detail, good: false };
+  // Rain in the airport forecast before dusk (firm, or at least a 40% chance)?
+  const wet = ((data.taf && data.taf.periods) || []).find((p) => p.wx && PRECIP.test(p.wx) && (!p.prob || p.prob >= 40)
+    && Date.parse(p.to) > now && Date.parse(p.from) < info.sunset);
+  if (wet) {
+    const at = new Date(Math.max(Date.parse(wet.from), now.valueOf()));
+    return score >= 2 && at - now > 2 * 36e5
+      ? { title: `Fair drying until ${fmtTime(at)}, then showers`, detail, good: false }
+      : { title: 'Poor drying – showers about', detail, good: false };
+  }
+  const word = score >= 4 ? 'Great' : score >= 3 ? 'Good' : score >= 2 ? 'Fair' : 'Poor';
+  return { title: word === 'Poor' ? `Poor drying – ${rh >= 85 ? 'too damp' : 'too still'}` : `${word} drying day`, detail, good: score >= 3 };
+}
+
+function frostAlert(data, info, now, h) {
+  const m = metarUsable(data.metar, now) ? data.metar : null;
+  const fmtLow = (v) => fmtT(Math.round(v));
+  if (now.getHours() < 10) {
+    // This morning: what the airport has seen since midnight.
+    const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
+    const temps = ((h && h.hours) || []).filter((p) => p.temp != null && Date.parse(p.t) >= midnight).map((p) => p.temp);
+    if (m) temps.push(m.temp);
+    if (!temps.length) return null;
+    const low = Math.min(...temps);
+    if ((m && m.temp <= 0) || low <= 0) return { title: 'Frost this morning – allow time to clear the car', detail: `Low ${fmtLow(low)} overnight at the airport`, hot: true };
+    if (low <= 2) return { title: 'Car may be frosty – check before you go', detail: `Low ${fmtLow(low)} overnight at the airport`, hot: false };
+    return { title: 'No frost this morning', detail: `Low ${fmtLow(low)} overnight at the airport`, hot: false };
+  }
+  // Tonight: tomorrow's forecast low, nudged by what the sky's doing now.
+  const t = info.days[info.idx + 1];
+  if (!t || t.minTemp == null) return null;
+  const low = parseFloat(t.minTemp);
+  const clearCalm = m && isClearSky(m) && (m.wspd || 0) <= 6;
+  const dampAir = m && m.dewp != null && m.dewp <= 2;
+  if (low <= 0 || (low <= 2 && clearCalm)) return { title: 'Scrape the car tomorrow – frost likely', detail: `Forecast low ${fmtLow(low)}${clearCalm ? ' · clear and calm now' : ''}`, hot: true };
+  if (low <= 2 || (low <= 4 && clearCalm && dampAir)) return { title: 'Car may frost over by morning', detail: `Forecast low ${fmtLow(low)}`, hot: false };
+  return { title: 'No frost expected tonight', detail: `Forecast low ${fmtLow(low)}`, hot: false };
+}
+
+function renderHomeExtras(data, now) {
+  const info = todayInfo(now), F = houseFacing(), C = 120;
+  const sun = sunOnHouse(now, info, F);
+  // Sun marker on the rim, and the sunlit walls highlighted.
+  const g = $('hw-sun');
+  if (sun.pos.altitude > -1) {
+    const a = (sun.pos.azimuth * Math.PI) / 180;
+    g.replaceChildren(svg('circle', { class: 'hw-sundot', cx: C + 104 * Math.sin(a), cy: C - 104 * Math.cos(a), r: 8 }));
+  } else g.replaceChildren();
+  document.querySelectorAll('#hw-house .hw-lit').forEach((p) => p.classList.toggle('on', sun.lit.includes(p.dataset.wall)));
+
+  const items = [{ icon: sun.up ? '☀️' : '🌅', ...sun, hot: false }];
+  const dry = dryingVerdict(data, info, now);
+  if (dry) items.push({ icon: '👕', title: dry.title, detail: dry.detail, hot: dry.good });
+  const frost = frostAlert(data, info, now, state.history);
+  if (frost) items.push({ icon: frost.hot ? '🧊' : '🚗', ...frost });
+  $('home-list').replaceChildren(...items.map((it) => el('li', { class: it.hot ? 'hot' : '' },
+    el('span', { class: 'hl-icon', 'aria-hidden': 'true', text: it.icon }),
+    el('div', {}, el('div', { class: 'hl-title', text: it.title }), el('div', { class: 'hl-detail', text: it.detail })))));
 }
 
 function homeWind(data, now) {
@@ -621,7 +759,11 @@ function renderHomeWind(data, now) {
     const rel = angleDiff(w.deg, F);
     const side = Math.abs(rel) <= 45 ? 'front' : Math.abs(rel) >= 135 ? 'back' : rel > 0 ? 'right' : 'left';
     wall = `Blowing onto ${walls[side]}`;
-    leeText = `Sheltered: ${walls[lee[side]]}`;
+    // Talk about the garden (front and NE end): which part is in the wind and which is sheltered.
+    const ref = (g) => (g === 'front' ? 'the front garden' : `the ${deg8(F - 90)} side`);
+    if (GARDEN.includes(lee[side])) leeText = `Sheltered: ${ref(lee[side])}`;
+    else if (GARDEN.includes(side)) leeText = `${cap(ref(side))} is in the wind; ${ref(GARDEN.find((g) => g !== side))} is more sheltered`;
+    else leeText = `Sheltered: ${walls[lee[side]]}`;
   }
   $('hw-head').textContent = head;
   $('hw-wall').textContent = wall;
@@ -636,6 +778,7 @@ function renderHomeWind(data, now) {
     if (next) later = `Later: from the ${degToCompass(next.wdir)}, ${mph(next.wspd)} mph${next.wgst ? ` gusting ${mph(next.wgst)}` : ''} from ${fmtTime(new Date(next.from))}`;
   }
   $('hw-later').textContent = later;
+  renderHomeExtras(data, now);
 }
 
 // ---------- History (from history.json, recorded on node1) ----------
@@ -857,7 +1000,7 @@ function tick() {
   if (localDateKey(now) !== state.dayKey) { render(); return; }
   const info = todayInfo(now);
   renderSun(now, info);
-  if (++tickCount % 60 === 0) { renderSky(now, info); renderHero(state.data, info, now); renderMoon(now); renderFreshness(); }
+  if (++tickCount % 60 === 0) { renderSky(now, info); renderHero(state.data, info, now); renderHomeWind(state.data, now); renderMoon(now); renderFreshness(); }
 }
 
 // ---------- Data ----------

@@ -174,6 +174,15 @@ a { color: var(--accent); }
   animation: hw-blow 2s linear infinite; }
 @keyframes hw-blow { to { stroke-dashoffset: -36; } }
 .hw-arrow { stroke: #8fd3ff; stroke-width: 3; stroke-linecap: round; }
+.hw-lit { fill: none; stroke: transparent; stroke-width: 3.5; stroke-linecap: round; }
+.hw-lit.on { stroke: #ffd24a; filter: drop-shadow(0 0 4px rgba(255, 210, 74, .9)); }
+.hw-sundot { fill: #ffd24a; stroke: #fff3b8; stroke-width: 1.5; filter: drop-shadow(0 0 8px rgba(255, 200, 60, .9)); }
+.home-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.home-list li { display: grid; grid-template-columns: 1.8rem 1fr; gap: 10px; align-items: start; padding: 9px 0; border-top: 1px solid var(--edge); }
+.hl-icon { font-size: 1.3rem; line-height: 1.3; text-align: center; }
+.hl-title { font-weight: 600; }
+.hl-detail { font-size: .85rem; color: var(--faint); }
+.home-list li.hot .hl-title { color: #ffe27a; }
 .hw-tip { fill: #8fd3ff; filter: drop-shadow(0 0 6px rgba(143, 211, 255, .7)); }
 
 /* Sun */

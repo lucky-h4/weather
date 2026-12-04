@@ -100,7 +100,7 @@
 
     <!-- Wind at home: the airport wind drawn against the house's footprint -->
     <section id="home-wind" class="glass" hidden>
-      <div class="card-head"><h2>Wind at home</h2><span id="hw-sub" class="faint"></span></div>
+      <div class="card-head"><h2>At home</h2><span id="hw-sub" class="faint"></span></div>
       <div class="hw-row">
         <svg id="hw-rose" class="hw-rose" viewBox="0 0 240 240" role="img" aria-labelledby="hw-desc">
           <desc id="hw-desc"></desc>
@@ -112,6 +112,7 @@
           <g id="hw-ticks"></g>
           <g id="hw-wind" clip-path="url(#hwClip)"></g>
           <g id="hw-house"></g>
+          <g id="hw-sun"></g>
           <g id="hw-arrow"></g>
           <g id="hw-labels"></g>
         </svg>
@@ -122,6 +123,7 @@
           <div id="hw-later" class="small faint"></div>
         </div>
       </div>
+      <ul id="home-list" class="home-list"></ul>
     </section>
 
     <!-- Sun -->
