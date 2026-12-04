@@ -93,6 +93,7 @@ $days = foreach ($f in $feed.forecasts) {
     sunset        = $f.sunTimes.sunset
   }
 }
+$days = @($days | Sort-Object { $_.date })   # the feed doesn't always list the days in order
 $first = $feed.forecasts[0]
 # "2026-11-19 11:30:00" -> "2026-11-19T11:30:00" (Isle of Man local time)
 $issuedOn = ($first.issuedOn -replace ' ', 'T')

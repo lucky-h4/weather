@@ -87,7 +87,8 @@ function el(tag, props = {}, ...children) {
 // ---------- Derived "today" info ----------
 function todayInfo(now = new Date()) {
   const data = state.data;
-  const days = (data && data.days) || [];
+  // The Met Office feed doesn't always list the days in order (e.g. Sunday before Friday).
+  const days = ((data && data.days) || []).slice().sort((a, b) => a.date.localeCompare(b.date));
   const key = localDateKey(now);
   const idx = Math.max(0, days.findIndex((d) => d.date === key));
   const today = days[idx];
