@@ -59,6 +59,14 @@ function Get-Paragraphs([string]$Html) {
     Where-Object { $_ }
 }
 
+# StrictMode-safe field access: a missing field comes back as $null instead of stopping the script.
+# The feeds drop fields now and then (e.g. no sunTimes on the furthest-out forecast day).
+function Get-Prop($Obj, [string]$Name) {
+  if ($null -ne $Obj -and $Obj.PSObject.Properties[$Name]) { return $Obj.PSObject.Properties[$Name].Value }
+  return $null
+}
+function Get-First($List) { foreach ($x in $List) { if ($x) { return $x } }; return $null }   # first non-empty item
+
 function Get-Match([string]$Text, [string]$Pattern) {
   $m = [regex]::Match($Text, $Pattern, 'IgnoreCase, Singleline')
   if ($m.Success) { return (ConvertFrom-Html $m.Groups[1].Value) } else { return $null }
@@ -69,34 +77,38 @@ $feedRaw = if ($FeedJsonFile) { Get-Content -Raw $FeedJsonFile } else { Get-Remo
 $homeHtml = if ($HomeHtmlFile) { Get-Content -Raw -Encoding utf8 $HomeHtmlFile } else { Get-Remote "$Base/" 'text/html,application/xhtml+xml' }
 
 $feed = $feedRaw | ConvertFrom-Json
-if (-not $feed.forecasts -or $feed.forecasts.Count -eq 0) { throw 'Forecast feed returned no forecasts' }
+$forecasts = @(Get-Prop $feed 'forecasts') | Where-Object { $_ -and (Get-Prop $_ 'forecastDate') }
+if ($forecasts.Count -eq 0) { throw 'Forecast feed returned no forecasts' }
 
 # ---------- Forecast days ----------
-$days = foreach ($f in $feed.forecasts) {
+# Every field is read with Get-Prop: a day missing something (sun times, comments) is kept, with that field empty.
+$days = foreach ($f in $forecasts) {
   # "19-11-2026 00:00:00" -> "2026-11-19"
-  $d = [datetime]::ParseExact($f.forecastDate.Substring(0, 10), 'dd-MM-yyyy', $null)
-  $paras = @(Get-Paragraphs $f.forecastContent)
+  $d = [datetime]::ParseExact((Get-Prop $f 'forecastDate').Substring(0, 10), 'dd-MM-yyyy', $null)
+  $sun = Get-Prop $f 'sunTimes'
   [ordered]@{
     date          = $d.ToString('yyyy-MM-dd')
-    icon          = $f.icon
-    maxTemp       = $f.maxTemp
-    minTemp       = $f.minTemp
-    windDirection = $f.windDirection
-    windSpeed     = $f.windSpeed
-    windComments  = $f.windComments
-    visibility    = $f.visibility
-    rainfall      = $f.averageRainfall
-    rainComments  = $f.rainfallComments
-    forecast      = $paras
-    warning       = $f.warnings
-    sunrise       = $f.sunTimes.sunrise
-    sunset        = $f.sunTimes.sunset
+    icon          = Get-Prop $f 'icon'
+    maxTemp       = Get-Prop $f 'maxTemp'
+    minTemp       = Get-Prop $f 'minTemp'
+    windDirection = Get-Prop $f 'windDirection'
+    windSpeed     = Get-Prop $f 'windSpeed'
+    windComments  = Get-Prop $f 'windComments'
+    visibility    = Get-Prop $f 'visibility'
+    rainfall      = Get-Prop $f 'averageRainfall'
+    rainComments  = Get-Prop $f 'rainfallComments'
+    forecast      = @(Get-Paragraphs (Get-Prop $f 'forecastContent'))
+    warning       = Get-Prop $f 'warnings'
+    sunrise       = Get-Prop $sun 'sunrise'
+    sunset        = Get-Prop $sun 'sunset'
   }
 }
 $days = @($days | Sort-Object { $_.date })   # the feed doesn't always list the days in order
-$first = $feed.forecasts[0]
+# Issue time and forecaster: from the first day that has them.
+$issuedRaw = Get-First @($forecasts | ForEach-Object { Get-Prop $_ 'issuedOn' })
+$forecaster = Get-First @($forecasts | ForEach-Object { Get-Prop $_ 'forecasterName' })
 # "2026-11-19 11:30:00" -> "2026-11-19T11:30:00" (Isle of Man local time)
-$issuedOn = ($first.issuedOn -replace ' ', 'T')
+$issuedOn = if ($issuedRaw) { $issuedRaw -replace ' ', 'T' } else { $null }
 
 # ---------- Current conditions (homepage) ----------
 # The airport observations are often missing (e.g. overnight). When that happens `current` is null
@@ -137,11 +149,6 @@ function Get-Aw([string]$Query) {
       Start-Sleep -Seconds 2
     }
   }
-}
-function Get-First($List) { foreach ($x in $List) { if ($x) { return $x } }; return $null }   # unwraps the JSON array
-function Get-Prop($Obj, [string]$Name) {   # StrictMode-safe: missing fields come back as $null
-  if ($null -ne $Obj -and $Obj.PSObject.Properties[$Name]) { return $Obj.PSObject.Properties[$Name].Value }
-  return $null
 }
 function ConvertFrom-Epoch($Seconds) {
   if ($null -eq $Seconds) { return $null }
@@ -228,7 +235,7 @@ $warnings = @(
 $result = [ordered]@{
   fetchedAt  = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
   issuedOn   = $issuedOn
-  forecaster = $first.forecasterName
+  forecaster = $forecaster
   source     = $Base
   current    = $current
   currentNote = $currentNote
