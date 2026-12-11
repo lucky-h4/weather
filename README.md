@@ -58,6 +58,13 @@ hourly backup.
   the history step fails, the wrapper falls back to publishing the weather on
   its own.
 - **Secrets** live in `~/.config/iom-weather/env` (chmod 600).
+- **Alerts.** `scripts/check-fresh.sh` runs from cron every 15 minutes and reads
+  the published `weather.json` from the gist. If it's more than an hour old, it
+  sends a push through [ntfy](https://ntfy.sh), repeated every 6 hours while it
+  stays stale, and an all-clear when updates resume. The private topic URL lives
+  in `~/.config/iom-weather/alert` (chmod 600, never in the repo); subscribe to
+  it in the ntfy app. The script's own log is
+  `~/.local/state/iom-weather-alert.log`.
 - **The log** is `~/.local/state/iom-weather.log`, trimmed nightly.
 - **`history.json`** holds the last 48 hours of temperature and pressure, 14
   days of observed vs forecast, and records (coldest, warmest, windiest,
