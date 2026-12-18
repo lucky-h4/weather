@@ -1,172 +1,221 @@
 {
-  "fetchedAt": "2026-11-20T18:07:27Z",
-  "issuedOn": "2026-11-20T17:15:00",
-  "forecaster": "Stephanie Clayton",
+  "fetchedAt": "2026-12-18T08:56:07Z",
+  "issuedOn": "2026-12-18T05:05:00",
+  "forecaster": "Colin Gartshore",
   "source": "https://weather.gov.im",
   "current": {
     "location": "Currently at Isle of Man Airport",
-    "temp": "5",
-    "conditions": "Few clouds",
-    "wind": "6 mph Northerly"
+    "temp": "9",
+    "conditions": "Broken clouds",
+    "wind": "14 mph South westerly"
   },
+  "currentNote": null,
   "metar": {
-    "obsTime": "2026-12-03T13:50:00Z",
-    "temp": 8,
-    "dewp": 5,
-    "wdir": 100,
-    "wspd": 11,
+    "obsTime": "2026-12-18T08:20:00Z",
+    "temp": 9,
+    "dewp": 7,
+    "wdir": 250,
+    "wspd": 14,
     "wgst": null,
     "visM": 10000,
-    "qnh": 1036,
+    "qnh": 984,
     "cavok": false,
     "clouds": [
       {
-        "cover": "FEW",
-        "base": 1700
+        "cover": "SCT",
+        "base": 1400
+      },
+      {
+        "cover": "BKN",
+        "base": 2000
       }
     ],
     "wx": null,
-    "fltCat": "VFR",
-    "raw": "METAR EGNS 031350Z 10011KT 9999 FEW017 08/05 Q1036 NOSIG"
+    "fltCat": "MVFR",
+    "raw": "METAR EGNS 180820Z 25014KT 9999 8000W SCT014 BKN020 09/07 Q0984 NOSIG"
   },
   "taf": {
-    "issued": "2026-12-03T14:00:00Z",
-    "from": "2026-12-03T15:00:00Z",
-    "to": "2026-12-03T22:00:00Z",
-    "raw": "TAF EGNS 031400Z 0315/0322 12014KT 9999 SCT018",
+    "issued": "2026-12-18T08:15:00Z",
+    "from": "2026-12-18T09:00:00Z",
+    "to": "2026-12-18T18:00:00Z",
+    "raw": "TAF EGNS 180815Z 1809/1818 23018KT 9999 FEW009 BKN018 PROB30 TEMPO 1809/1818 8000 SHRA BKN014",
     "periods": [
       {
-        "from": "2026-12-03T15:00:00Z",
-        "to": "2026-12-03T22:00:00Z",
+        "from": "2026-12-18T09:00:00Z",
+        "to": "2026-12-18T18:00:00Z",
         "change": null,
         "prob": null,
-        "wdir": 120,
-        "wspd": 14,
+        "wdir": 230,
+        "wspd": 18,
         "wgst": null,
         "visM": 10000,
         "wx": null,
         "clouds": [
           {
-            "cover": "SCT",
+            "cover": "FEW",
+            "base": 900
+          },
+          {
+            "cover": "BKN",
             "base": 1800
+          }
+        ]
+      },
+      {
+        "from": "2026-12-18T09:00:00Z",
+        "to": "2026-12-18T18:00:00Z",
+        "change": "TEMPO",
+        "prob": 30,
+        "wdir": null,
+        "wspd": null,
+        "wgst": null,
+        "visM": 8000,
+        "wx": "SHRA",
+        "clouds": [
+          {
+            "cover": "BKN",
+            "base": 1400
           }
         ]
       }
     ]
   },
-  "warnings": [
-    {
-      "level": "yellow",
-      "heading": "Yellow weather warning. Be aware: Frost and Ice",
-      "dates": "From 16:00 20th November 2026 to 09:00 21st November 2026",
-      "details": [
-        "Adverse weather conditions are expected to affect the Island from 16:00 GMT on Friday 20th November 2026 to 09:00 GMT on Saturday 21st November 2026",
-        "Clear skies and light winds this evening will lead to temperatures quickly falling close to ZERO, or slightly below in some places, leading to a widespread frost, as well as a risk of ice on any damp/wet untreated surfaces."
-      ],
-      "areas": "All areas at risk, however low-lying sheltered spots, as well as areas over higher ground will be at higher risk.",
-      "forecaster": "Stephanie Clayton",
-      "issued": "2026-11-20T15:00:00",
-      "from": "2026-11-20T16:00:00",
-      "to": "2026-11-21T09:00:00"
-    }
-  ],
+  "warnings": [],
   "days": [
     {
-      "date": "2026-11-20",
-      "icon": "clear-sky-night",
-      "maxTemp": "8",
-      "minTemp": "-1",
-      "windDirection": "north-east",
-      "windSpeed": "6",
-      "windComments": "Variable 5-10.",
-      "visibility": "Good.",
-      "rainfall": "0",
-      "rainComments": "",
-      "forecast": [
-        "Clear spells this evening with a light and variable breeze, causing temperatures to fall close to 0°C for many parts of the island, but possibly down to -1°C for some places, leading to risk of frost and ice developing on any wet/damp untreated surfaces.",
-        "Remaining dry overnight as cloud cover increases along with the wind, allowing temperatures to recover later in the night.",
-        "Comments: Risk of frost and ice."
-      ],
-      "warning": "yellow",
-      "sunrise": "07:55",
-      "sunset": "16:12"
-    },
-    {
-      "date": "2026-11-21",
-      "icon": "sunny-intervals",
+      "date": "2026-12-18",
+      "icon": "scattered-showers",
       "maxTemp": "10",
-      "minTemp": "-1",
-      "windDirection": "south-east",
-      "windSpeed": "18",
-      "windComments": "Variable 5-10 settling east or southeast 10-15 in the morning, then gradually increasing 20-30 later in the afternoon.",
-      "visibility": "Good.",
-      "rainfall": "0",
+      "minTemp": "7",
+      "windDirection": "south-west",
+      "windSpeed": "20",
+      "windComments": "Southwest 15-20, 20-25 in places, veering west or southwest for a time, then backing south or southeast 25 later in evening, 30 gusts 40 in places.",
+      "visibility": "Good, occasionally moderate in rain. Hill fog at times.",
+      "rainfall": "3-10",
       "rainComments": "",
       "forecast": [
-        "A cold start tomorrow with a risk of frost and ice in places.",
-        "A dry day ahead with sunny intervals, though getting breezier as the light or moderate southeasterly wind strengthens through the afternoon. Top temperature 10°C.",
-        "Comments: Risk of frost and ice at first. Strong winds developing."
-      ],
-      "warning": "yellow",
-      "sunrise": "07:56",
-      "sunset": "16:10"
-    },
-    {
-      "date": "2026-11-22",
-      "icon": "sunny-intervals",
-      "maxTemp": "9",
-      "minTemp": "4",
-      "windDirection": "east",
-      "windSpeed": "30",
-      "windComments": "Easterly 20-30, occasionally gusting 35-45 in places, gradually easing 10-15 later in the evening.",
-      "visibility": "Good.",
-      "rainfall": "0",
-      "rainComments": "",
-      "forecast": [
-        "Dry with sunny spells on Sunday, turning cloudier later in the day, with a strong easterly wind easing through the afternoon, becoming moderate in the evening. Top temperature 9°C.",
-        "Comments: Risk of coastal overtopping (AM). Strong winds."
+        "Cloudy this morning with a few patchy outbreaks of rain, these then clearing around lunchtime to leave the afternoon dry with sunny intervals. Mainly fresh winds, then rain will arrive during the evening as winds back to the south or southeast and become strong. Maximum temperature 10°C.",
+        "Comments: Strong winds."
       ],
       "warning": "",
-      "sunrise": "07:58",
-      "sunset": "16:09"
+      "sunrise": "08:33",
+      "sunset": "15:56",
+      "sea": {
+        "warnings": "Strong winds, local gales later.",
+        "wind": "South or Southwest 5 or 6, veering West or Southwest later this morning, then backing South or Southeast this evening and at first tonight and increasing 6 or 7, occasionally gale 8 to west of island.",
+        "state": "Moderate, building moderate or rough early tonight.",
+        "weather": "Patchy rain at first clearing, heavier rain this evening and tonight.",
+        "visibility": "Good, falling moderate or poor in rain.",
+        "seaTemp": 12.0
+      }
     },
     {
-      "date": "2026-11-23",
-      "icon": "white-cloud",
-      "maxTemp": "10",
-      "minTemp": "5",
-      "windDirection": "south-east",
-      "windSpeed": "25",
-      "windComments": "Easterly 15-20, veering southeast and gradually freshening, becoming 30-35 in the evening, possible with gusts 40-45 later.",
-      "visibility": "Good, falling moderate in rain later.",
-      "rainfall": "0-5",
-      "rainComments": "Uncertainty with rainfall detail/timing.",
-      "forecast": [
-        "Generally cloudy on Monday with a band of rain arriving later in the evening or overnight. Moderate to fresh easterly winds, veering southeast and gradually freshening, possibly reaching gale force overnight. Top temperature 10°C.",
-        "Comments: Strong winds developing, with a risk of gale force."
-      ],
-      "warning": "",
-      "sunrise": "08:00",
-      "sunset": "16:08"
-    },
-    {
-      "date": "2026-11-24",
-      "icon": "heavy-rain",
+      "date": "2026-12-19",
+      "icon": "scattered-showers",
       "maxTemp": "10",
       "minTemp": "6",
-      "windDirection": "south",
-      "windSpeed": "30",
-      "windComments": "Southeast 35-45, veering southwest 10-15 in the afternoon, then backing easterly later.",
-      "visibility": "Moderate or good, occasionally poor. Hill fog.",
-      "rainfall": "10-15",
-      "rainComments": "Uncertainty with rainfall detail.",
+      "windDirection": "south-east",
+      "windSpeed": "15",
+      "windComments": "South or southeast 25, 30 gusts 40 in places, decreasing east 10 through the day, backing backing north or northwest 10-15 early in night.",
+      "visibility": "Good, occasionally moderate in rain or showers. Patchy hill fog.",
+      "rainfall": "2-7",
+      "rainComments": "",
       "forecast": [
-        "Occasional rain or showers on Tuesday, with a few sunny intervals in between. A strong southeast wind, possibly reaching gale force, then veering southwest and easing, backing easterly later. Top temperature 10°C.",
-        "Comments: Strong winds, with a risk of gale force. Heavy rain for a time."
+        "Rain at first tomorrow soon clearing, leaving sunny intervals and scattered showers as the strong winds at first fall light by the afternoon. One or two showers possible in evening. Maximum temperature 10°C.",
+        "Comments: Strong winds at first."
       ],
       "warning": "",
-      "sunrise": "08:02",
-      "sunset": "16:07"
+      "sunrise": "08:34",
+      "sunset": "15:56",
+      "sea": {
+        "warnings": "Strong to gale force winds at first.",
+        "wind": "South or Southeast 6 or 7, occasionally gale 8 to west of island, but steadily decreasing East or Southeast 3 or 4 through morning and afternoon. Backing North or Northwest late in day.",
+        "state": "Moderate or rough, falling slight or moderate.",
+        "weather": "Rain, clearing to scattered showers.",
+        "visibility": "Good, falling moderate or poor at times in rain and showers.",
+        "seaTemp": 12.0
+      }
+    },
+    {
+      "date": "2026-12-20",
+      "icon": "light-rain",
+      "maxTemp": "9",
+      "minTemp": "6",
+      "windDirection": "north-west",
+      "windSpeed": "30",
+      "windComments": "North or northwest 10, gradually increasing 25-30 gusts 40 through the morning, 35 gusts 45-50 in places, then steadily decreasing west or northwest 10-15 later.",
+      "visibility": "Good, occasionally moderate in rain. Hill fog until later.",
+      "rainfall": "1-5",
+      "rainComments": "",
+      "forecast": [
+        "Outbreaks of rain developing on Sunday morning as the northwest winds increase strong to gale force. The rain will clear during the afternoon as the winds ease, then a dry evening as winds fall light. Maximum temperature 9°C.",
+        "Comments: Strong to gale force winds for a time."
+      ],
+      "warning": "",
+      "sunrise": "08:35",
+      "sunset": "15:56",
+      "sea": {
+        "warnings": "Strong to gale force winds.",
+        "wind": "North or Northwest 3 or 4, gradually increasing 6 to gale 8 through morning, then decreasing West or Northwest 3 or 4 later in day.",
+        "state": "Slight or moderate, building moderate or rough for a time.",
+        "weather": "Rain at times, clearing later.",
+        "visibility": "Good, occasionally moderate or poor in rain.",
+        "seaTemp": 12.0
+      }
+    },
+    {
+      "date": "2026-12-21",
+      "icon": "heavy-rain",
+      "maxTemp": "9",
+      "minTemp": "6",
+      "windDirection": "south",
+      "windSpeed": "22",
+      "windComments": "West 10-15. backing and increasing south 15-20, 20-25 in places, veering west or northwest later.",
+      "visibility": "Good, occasionally moderate in rain. Hill fog for a time.",
+      "rainfall": "3-10",
+      "rainComments": "",
+      "forecast": [
+        "Dry at first, but rain developing during morning, this then clearing later in afternoon or evening. Fresh to strong winds, the maximum temperature 9°C.",
+        "Comments: Strong winds in places."
+      ],
+      "warning": "",
+      "sunrise": "08:35",
+      "sunset": "15:57",
+      "sea": {
+        "warnings": "Strong winds later.",
+        "wind": "West 3 or 4. backing and increasing South 5 or 6, veering west or northwest later.",
+        "state": "Slight or moderate, building moderate.",
+        "weather": "Fair, then rain for a time.",
+        "visibility": "Good, falling moderate or poor in rain.",
+        "seaTemp": 12.0
+      }
+    },
+    {
+      "date": "2026-12-22",
+      "icon": "sunny-intervals",
+      "maxTemp": "9",
+      "minTemp": "5",
+      "windDirection": "west",
+      "windSpeed": "18",
+      "windComments": "West or northwest 15-20, 20-25 in places, decreasing 10-15, 15-20 in places.",
+      "visibility": "Good.",
+      "rainfall": "0",
+      "rainComments": "",
+      "forecast": [
+        "Dry, with sunny/ clear spells. Fresh to strong winds at first, these then easing. Maximum temperature 9°C.",
+        "Comments: Start of a quieter few days."
+      ],
+      "warning": "",
+      "sunrise": "08:36",
+      "sunset": "15:57",
+      "sea": {
+        "warnings": "Strong winds at first.",
+        "wind": "West or Northwest 5 or 6, decreasing 4 or 5.",
+        "state": "Moderate, falling slight or moderate.",
+        "weather": "Fair.",
+        "visibility": "Good.",
+        "seaTemp": 12.0
+      }
     }
   ]
 }

@@ -38,6 +38,11 @@ GitHub's API does allow CORS, so the PWA reads the gist from your phone.
 
 - The **gist token** only lives in a repository secret and on the home server.
   It never goes in the code or on your phone.
+- **Coastal forecast.** `scrape.ps1` also reads the
+  [5-day coastal (shipping) forecast RSS](https://weather.gov.im/5-day-coastal-forecast/rss5dayshippingforecast)
+  and adds a `sea` block to each day: state of sea, sea temperature, coastal
+  warnings, wind and weather. If it fails, the days just have no `sea`. (The
+  5-day forecast RSS carries the same text as the JSON feed already used.)
 - **Airport METAR and TAF.** `scrape.ps1` also gets the latest EGNS METAR and
   TAF from [aviationweather.gov](https://aviationweather.gov/data/api/) (NOAA,
   free, no key) and adds them to `weather.json` as `metar` and `taf`. They're the

@@ -397,14 +397,47 @@ function renderInsights(data, info, now) {
   $('insights').replaceChildren(...chips.slice(0, 7).map((c) => el('li', { class: c.hot ? 'hot' : '', text: c.text })));
 }
 
-function renderForecast(today) {
-  $('forecast-text').replaceChildren(...(today.forecast || []).map((p) => el('p', { text: p })));
-  const rows = [
-    ['Wind', today.windComments],
-    ['Visibility', today.visibility],
-    ['Rain', [today.rainfall && `${today.rainfall} mm`, today.rainComments].filter(Boolean).join(' – ')],
+// The forecaster's comment arrives as a "Comments: ..." paragraph (or the end of the last one).
+// Pull it out so it can be shown on its own, and drop it when it's just "Nil."
+function splitComments(paras = []) {
+  const text = [];
+  let comments = null;
+  for (const p of paras) {
+    const m = p.match(/^(.*?)\s*Comments:\s*(.*)$/i);
+    if (m) { if (m[1]) text.push(m[1]); comments = m[2].trim(); } else text.push(p);
+  }
+  if (comments && /^(nil|none)\.?$/i.test(comments)) comments = null;
+  return { text, comments };
+}
+
+// Detail rows for a forecast day: wind, visibility, rain, and the coastal forecast's sea and warnings.
+function forecastRows(d) {
+  const s = d.sea;
+  return [
+    ['Wind', d.windComments],
+    ['Visibility', d.visibility],
+    ['Rain', [d.rainfall && `${d.rainfall} mm`, d.rainComments].filter(Boolean).join(' – ')],
+    ['Sea', s && s.state],
+    ['Sea temp', s && s.seaTemp != null && `${fmtT(s.seaTemp)}C`],
+    ['At sea', s && s.warnings],
   ].filter(([, v]) => v);
-  $('details').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
+}
+
+// Forecast text, the forecaster's comment and the detail rows, for Today's forecast and each day below.
+function forecastBody(d) {
+  const { text, comments } = splitComments(d.forecast);
+  return [
+    ...text.map((p) => el('p', { text: p })),
+    comments ? el('p', { class: 'f-note' }, el('strong', { text: 'Note: ' }), comments) : null,
+    el('dl', { class: 'details' }, ...forecastRows(d).flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })])),
+  ];
+}
+
+function renderForecast(today) {
+  const body = forecastBody(today).filter(Boolean);
+  const dl = body.pop();   // the detail rows go in the card's own <dl>
+  $('forecast-text').replaceChildren(...body);
+  $('details').replaceChildren(...dl.childNodes);
   $('forecast').hidden = false;
 }
 
@@ -971,13 +1004,22 @@ function renderEvents(now) {
 
 function renderDays(info) {
   const rest = info.days.slice(info.idx + 1);
+  // Each day opens to show its full forecast. Keep open days open when the data refreshes.
+  const open = new Set([...document.querySelectorAll('#days-list details[open]')].map((x) => x.dataset.date));
   $('days-list').replaceChildren(...rest.map((d) => {
     const date = new Date(d.date + 'T12:00:00');
-    return el('li', { title: (d.forecast || [])[0] || '' },
-      el('span', { text: date.toLocaleDateString('en-GB', { weekday: 'short' }) }),
-      el('span', { class: 'd-icon', text: iconFor(d.icon), 'aria-hidden': 'true' }),
-      el('span', { class: 'd-sum', text: `${compass(d.windDirection)} ${d.windSpeed} mph${d.warning ? ' · ⚠ ' + d.warning : ''}` }),
-      el('span', { class: 'd-temp' }, `${d.maxTemp}° `, el('span', { text: `${d.minTemp}°` })));
+    const details = el('details', { class: 'day', 'data-date': d.date },
+      el('summary', {},
+        el('span', { text: date.toLocaleDateString('en-GB', { weekday: 'short' }) }),
+        el('span', { class: 'd-icon', text: iconFor(d.icon), 'aria-hidden': 'true' }),
+        el('span', { class: 'd-sum', text: `${compass(d.windDirection)} ${d.windSpeed} mph${d.warning ? ' · ⚠ ' + d.warning : ''}` }),
+        el('span', { class: 'd-temp' }, `${d.maxTemp}° `, el('span', { text: `${d.minTemp}°` })),
+        el('span', { class: 'd-chev', 'aria-hidden': 'true', text: '›' })),
+      el('div', { class: 'd-body prose' },
+        el('div', { class: 'd-date faint small', text: date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) }),
+        ...forecastBody(d).filter(Boolean)));
+    if (open.has(d.date)) details.open = true;
+    return el('li', {}, details);
   }));
   $('days').hidden = rest.length === 0;
 }

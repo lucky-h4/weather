@@ -6,6 +6,9 @@
   - 5 day forecast comes from the JSON feed the site's own widget uses:
       https://weather.gov.im/_api/listings/5-day-weather-forecast
   - Current conditions and weather warnings are scraped from the homepage HTML.
+  - Sea state, sea temperature and coastal warnings per day come from the coastal (shipping)
+    forecast RSS: https://weather.gov.im/5-day-coastal-forecast/rss5dayshippingforecast
+  - The latest EGNS METAR and TAF come from aviationweather.gov.
 
   If GIST_ID and GIST_TOKEN environment variables are set, the result is
   written to weather.json in that gist. Otherwise it is written to -OutFile.
@@ -109,6 +112,57 @@ $issuedRaw = Get-First @($forecasts | ForEach-Object { Get-Prop $_ 'issuedOn' })
 $forecaster = Get-First @($forecasts | ForEach-Object { Get-Prop $_ 'forecasterName' })
 # "2026-11-19 11:30:00" -> "2026-11-19T11:30:00" (Isle of Man local time)
 $issuedOn = if ($issuedRaw) { $issuedRaw -replace ' ', 'T' } else { $null }
+
+# ---------- Coastal (shipping) forecast: sea state, sea temperature, marine warnings ----------
+# From the RSS feed: one item whose description is HTML with an <h2> per day ("Today", "Tomorrow",
+# "Sunday, 20 December 2026") and <h3> sections ("Warnings)", "State of sea)", "Sea Temperature").
+# Optional: if it fails, each day just has no `sea`.
+function Get-CoastalForecast([string]$Xml) {
+  $doc = [xml]$Xml
+  $item = $doc.SelectSingleNode('//item')
+  if (-not $item) { return @{} }
+  $html = $item.SelectSingleNode('description').InnerText
+  # The guid is the issue time in local time, e.g. 2026-12-18T06:00:00.000: "Today" is that date.
+  $base = [datetime]::ParseExact($item.SelectSingleNode('guid').InnerText.Substring(0, 10), 'yyyy-MM-dd', $null)
+  $gb = [Globalization.CultureInfo]::GetCultureInfo('en-GB')
+  $out = @{}
+  $i = 0
+  foreach ($day in [regex]::Matches($html, '(?is)<h2>(.*?)</h2>(.*?)(?=<h2>|$)')) {
+    $head = ConvertFrom-Html $day.Groups[1].Value
+    $date = switch -Regex ($head) {
+      '^Today' { $base; break }
+      '^Tomorrow' { $base.AddDays(1); break }
+      default {
+        $parsed = [datetime]::MinValue
+        if ([datetime]::TryParseExact($head, 'dddd, d MMMM yyyy', $gb, 'None', [ref]$parsed)) { $parsed } else { $base.AddDays($i) }
+      }
+    }
+    $sea = [ordered]@{ warnings = $null; wind = $null; state = $null; weather = $null; visibility = $null; seaTemp = $null }
+    foreach ($s in [regex]::Matches($day.Groups[2].Value, '(?is)<h3>(.*?)</h3>(.*?)(?=<h3>|$)')) {
+      $label = (ConvertFrom-Html $s.Groups[1].Value).Trim(' ', ')', ':').ToLower()
+      $value = ConvertFrom-Html $s.Groups[2].Value
+      switch ($label) {
+        'warnings' { if ($value -notmatch '^(nil|none)\.?$') { $sea.warnings = $value } }
+        'wind' { $sea.wind = $value }
+        'state of sea' { $sea.state = $value }
+        'weather' { $sea.weather = $value }
+        'visibility' { $sea.visibility = $value }
+        'sea temperature' { if ($value -match '(-?\d+(?:\.\d+)?)') { $sea.seaTemp = [double]$Matches[1] } }
+      }
+    }
+    $out[$date.ToString('yyyy-MM-dd')] = $sea
+    $i++
+  }
+  return $out
+}
+
+$coastal = @{}
+try {
+  $coastal = Get-CoastalForecast (Get-Remote "$Base/5-day-coastal-forecast/rss5dayshippingforecast" 'application/rss+xml, application/xml')
+} catch {
+  Write-Warning "Coastal forecast failed: $($_.Exception.Message)"
+}
+foreach ($d in $days) { $d['sea'] = if ($coastal.ContainsKey($d.date)) { $coastal[$d.date] } else { $null } }
 
 # ---------- Current conditions (homepage) ----------
 # The airport observations are often missing (e.g. overnight). When that happens `current` is null
