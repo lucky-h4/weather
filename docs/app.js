@@ -370,7 +370,7 @@ function renderInsights(data, info, now) {
   const night = now < info.sunrise || now > info.sunset;
   if (m) {
     const gust = mph(m.wgst);
-    if (m.wx && /RA|DZ|SN|GR|GS|PL|TS/.test(m.wx)) chips.push({ text: `🌧️ ${decodeWx(m.wx)} at the airport`, hot: /\+|TS/.test(m.wx) });
+    // (Rain or snow now isn't a chip: the hero's condition line already shows the airport's weather.)
     if (m.visM != null && m.visM < 1000) chips.push({ text: '🌫️ Foggy at the airport', hot: true });
     else if (m.dewp != null && m.temp - m.dewp <= 1 && (m.wspd || 0) <= 5 && night) chips.push({ text: '🌫️ Fog could form' });
     if (m.temp <= 0) chips.push({ text: '🧊 Below freezing now', hot: true });
@@ -396,7 +396,9 @@ function renderInsights(data, info, now) {
     if (clearish && rainMax < 1 && moon.fraction < 0.35) chips.push({ text: '✨ Good stargazing tonight' });
   }
 
-  $('insights').replaceChildren(...chips.slice(0, 7).map((c) => el('li', { class: c.hot ? 'hot' : '', text: c.text })));
+  // At most five: highlighted ones (warnings, frost now, big gusts, aurora...) first, then the rest in order.
+  const top = [...chips.filter((c) => c.hot), ...chips.filter((c) => !c.hot)].slice(0, 5);
+  $('insights').replaceChildren(...top.map((c) => el('li', { class: c.hot ? 'hot' : '', text: c.text })));
 }
 
 // The forecaster's comment arrives as a "Comments: ..." paragraph (or the end of the last one).
@@ -413,7 +415,7 @@ function splitComments(paras = []) {
 }
 
 // Detail rows for a forecast day: wind, visibility, rain, and the coastal forecast's sea and warnings.
-function forecastRows(d) {
+function forecastRows(d, withTides = true) {
   const s = d.sea;
   return [
     ['Wind', d.windComments],
@@ -422,7 +424,7 @@ function forecastRows(d) {
     ['Sea', s && s.state],
     ['Sea temp', s && s.seaTemp != null && `${fmtT(s.seaTemp)}C`],
     ['At sea', s && s.warnings],
-    ['Tides', tideLine(d.date)],
+    ['Tides', withTides && tideLine(d.date)],
   ].filter(([, v]) => v);
 }
 
@@ -436,11 +438,16 @@ function forecastBody(d) {
   ];
 }
 
+// Today: the forecast text and note stay visible; the detail rows sit behind a "Details" tap
+// (no Tides row: the pill and the Tides card cover today).
 function renderForecast(today) {
-  const body = forecastBody(today).filter(Boolean);
-  const dl = body.pop();   // the detail rows go in the card's own <dl>
-  $('forecast-text').replaceChildren(...body);
-  $('details').replaceChildren(...dl.childNodes);
+  const { text, comments } = splitComments(today.forecast);
+  $('forecast-text').replaceChildren(...text.map((p) => el('p', { text: p })),
+    comments ? el('p', { class: 'f-note' }, el('strong', { text: 'Note: ' }), comments) : '');
+  const rows = forecastRows(today, false);
+  $('details').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
+  $('f-more-label').textContent = rows.map(([k]) => k).join(' · ');
+  $('f-more').hidden = rows.length === 0;
   $('forecast').hidden = false;
 }
 
@@ -739,7 +746,11 @@ function renderHomeExtras(data, now) {
   } else g.replaceChildren();
   document.querySelectorAll('#hw-house .hw-lit').forEach((p) => p.classList.toggle('on', sun.lit.includes(p.dataset.wall)));
 
-  const items = [{ icon: sun.up ? '☀️' : '🌅', ...sun, hot: false }];
+  // Under thick cloud or rain the geometry still holds, but say so.
+  const m = metarUsable(data.metar, now) ? data.metar : null;
+  const overcast = m && ((m.wx && PRECIP.test(m.wx)) || (m.clouds || []).some((c) => c.cover === 'BKN' || c.cover === 'OVC'));
+  const sunTitle = sun.lit.length && overcast ? `${sun.title}, when it breaks through` : sun.title;
+  const items = [{ icon: sun.up ? (overcast ? '🌥️' : '☀️') : '🌅', ...sun, title: sunTitle, hot: false }];
   const dry = dryingVerdict(data, info, now);
   if (dry) items.push({ icon: '👕', title: dry.title, detail: dry.detail, hot: dry.good });
   const frost = frostAlert(data, info, now, state.history);
@@ -883,8 +894,20 @@ function tideLine(dateKey) {
   return day.length ? day.map(fmtTide).join(' · ') : '';
 }
 
+// Pill under the date: the next high tide (tap to jump to the Tides card).
+function renderTidePill(now, ev) {
+  const pill = $('tide-pill');
+  const hw = ev.find((e) => e.type === 'HW' && e.t > now);
+  if (!hw) { pill.hidden = true; return; }
+  const tmrw = localDateKey(hw.t) !== localDateKey(now) ? ' tmrw' : '';
+  pill.textContent = `High tide ${fmtTime(hw.t)}${tmrw}`;
+  pill.title = `High water at Douglas ${fmtWhen(hw.t)}, ${hw.h.toFixed(1)} m (in ${fmtDuration(hw.t - now)})`;
+  pill.hidden = false;
+}
+
 function renderTides(now) {
   const card = $('tides'), ev = tideEvents();
+  renderTidePill(now, ev);
   if (ev.length < 3) { card.hidden = true; return; }
   card.hidden = false;
   const doc = state.tides;

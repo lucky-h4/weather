@@ -24,7 +24,6 @@
     <div>
       <h1>Isle of Man</h1>
       <p id="today-date" class="sub"></p>
-      <p id="freshness" class="freshness" hidden></p>
     </div>
     <div class="top-actions">
       <button id="refresh" class="icon-btn" aria-label="Refresh">
@@ -33,6 +32,10 @@
       <button id="settings-btn" class="icon-btn" aria-label="Settings">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
+    </div>
+    <div class="top-pills">
+      <p id="freshness" class="freshness" hidden></p>
+      <a id="tide-pill" class="pill tide-pill" href="#tides" hidden></a>
     </div>
   </header>
 
@@ -71,10 +74,10 @@
           <div id="hero-label" class="hero-label"></div>
           <div id="hero-temp" class="hero-temp"></div>
           <div id="hero-cond" class="hero-cond"></div>
-          <div id="hero-hilo" class="hero-hilo"></div>
         </div>
         <div id="hero-icon" class="hero-icon" aria-hidden="true"></div>
       </div>
+      <div id="hero-hilo" class="hero-hilo"></div>
       <ul id="insights" class="chips" aria-label="Today at a glance"></ul>
     </section>
 
@@ -82,46 +85,16 @@
     <section id="forecast" class="glass" hidden>
       <h2>Today's forecast</h2>
       <div id="forecast-text" class="prose"></div>
-      <dl id="details" class="details"></dl>
+      <details id="f-more" class="f-more">
+        <summary><span>Details</span><span id="f-more-label" class="faint"></span><span class="d-chev" aria-hidden="true">›</span></summary>
+        <dl id="details" class="details"></dl>
+      </details>
     </section>
 
     <!-- Next days -->
     <section id="days" class="glass" hidden>
       <h2>Next few days</h2>
       <ul id="days-list" class="days"></ul>
-    </section>
-
-    <!-- Tides at Douglas (ADMIRALTY data via node1, kept no more than 24 hours) -->
-    <section id="tides" class="glass" hidden>
-      <div class="card-head"><h2>Tides · Douglas</h2><span id="tide-sub" class="faint"></span></div>
-      <div class="countdown">
-        <span id="tide-label" class="cd-label"></span>
-        <span id="tide-value" class="cd-value"></span>
-      </div>
-      <div id="tide-now" class="small"></div>
-      <svg id="tide-chart" class="tide-chart" viewBox="0 0 320 118" role="img" aria-labelledby="tide-desc"><desc id="tide-desc"></desc></svg>
-      <div id="tide-tomorrow" class="small faint"></div>
-      <p id="tide-attrib" class="tide-attrib faint"></p>
-    </section>
-
-    <!-- Airport observations (METAR) and forecast (TAF) -->
-    <section id="now-card" class="glass" hidden>
-      <div class="card-head"><h2>At the airport</h2><span id="now-sub" class="faint"></span></div>
-      <div id="now-tiles" class="tiles"></div>
-      <div id="p-wrap" class="p-wrap" hidden>
-        <div class="p-head"><span class="small strong">Pressure, last 48 hours</span><span id="p-trend" class="small faint"></span></div>
-        <svg id="p-chart" class="p-chart" viewBox="0 0 320 64" role="img" aria-labelledby="p-desc"><desc id="p-desc"></desc></svg>
-      </div>
-      <div id="taf-wrap" hidden>
-        <h2 class="taf-title">Airport forecast <span id="taf-sub" class="faint"></span></h2>
-        <ul id="taf-list" class="taf"></ul>
-      </div>
-      <details class="raw">
-        <summary>Raw METAR &amp; TAF</summary>
-        <code id="raw-metar"></code>
-        <code id="raw-taf"></code>
-        <p class="faint small">From the Ronaldsway observers via aviationweather.gov. Wind in the raw report is in knots.</p>
-      </details>
     </section>
 
     <!-- Wind at home: the airport wind drawn against the house's footprint -->
@@ -150,6 +123,19 @@
         </div>
       </div>
       <ul id="home-list" class="home-list"></ul>
+    </section>
+
+    <!-- Tides at Douglas (ADMIRALTY data via node1, kept no more than 24 hours) -->
+    <section id="tides" class="glass" hidden>
+      <div class="card-head"><h2>Tides · Douglas</h2><span id="tide-sub" class="faint"></span></div>
+      <div class="countdown">
+        <span id="tide-label" class="cd-label"></span>
+        <span id="tide-value" class="cd-value"></span>
+      </div>
+      <div id="tide-now" class="small"></div>
+      <svg id="tide-chart" class="tide-chart" viewBox="0 0 320 118" role="img" aria-labelledby="tide-desc"><desc id="tide-desc"></desc></svg>
+      <div id="tide-tomorrow" class="small faint"></div>
+      <p id="tide-attrib" class="tide-attrib faint"></p>
     </section>
 
     <!-- Sun -->
@@ -215,6 +201,32 @@
       </section>
     </div>
 
+    <!-- Sky calendar -->
+    <section id="events" class="glass" hidden>
+      <h2>Sky calendar</h2>
+      <ul id="events-list" class="events"></ul>
+    </section>
+
+    <!-- Airport observations (METAR) and forecast (TAF) -->
+    <section id="now-card" class="glass" hidden>
+      <div class="card-head"><h2>At the airport</h2><span id="now-sub" class="faint"></span></div>
+      <div id="now-tiles" class="tiles"></div>
+      <div id="p-wrap" class="p-wrap" hidden>
+        <div class="p-head"><span class="small strong">Pressure, last 48 hours</span><span id="p-trend" class="small faint"></span></div>
+        <svg id="p-chart" class="p-chart" viewBox="0 0 320 64" role="img" aria-labelledby="p-desc"><desc id="p-desc"></desc></svg>
+      </div>
+      <div id="taf-wrap" hidden>
+        <h2 class="taf-title">Airport forecast <span id="taf-sub" class="faint"></span></h2>
+        <ul id="taf-list" class="taf"></ul>
+      </div>
+      <details class="raw">
+        <summary>Raw METAR &amp; TAF</summary>
+        <code id="raw-metar"></code>
+        <code id="raw-taf"></code>
+        <p class="faint small">From the Ronaldsway observers via aviationweather.gov. Wind in the raw report is in knots.</p>
+      </details>
+    </section>
+
     <!-- History (recorded by node1 every 15 minutes) -->
     <section id="history" class="glass" hidden>
       <div class="card-head"><h2>Last 24 hours</h2><span id="h-sub" class="faint"></span></div>
@@ -224,23 +236,17 @@
       </div>
       <p id="h-empty" class="faint small" hidden></p>
       <ul id="h-records" class="chips h-records"></ul>
-      <div id="h-days-wrap" hidden>
-        <h2 class="h-days-title">Observed vs forecast</h2>
+      <details id="h-days-wrap" class="h-table" hidden>
+        <summary>Observed vs forecast, last 14 days</summary>
         <table class="h-days">
           <thead><tr><th>Day</th><th>Observed</th><th>Forecast</th><th title="Hours of rain or drizzle at the airport">Rain</th></tr></thead>
           <tbody id="h-days"></tbody>
         </table>
-      </div>
+      </details>
       <details class="h-table">
         <summary>Hourly readings</summary>
         <table><thead><tr><th>Time</th><th>Temp</th></tr></thead><tbody id="h-rows"></tbody></table>
       </details>
-    </section>
-
-    <!-- Sky calendar -->
-    <section id="events" class="glass" hidden>
-      <h2>Sky calendar</h2>
-      <ul id="events-list" class="events"></ul>
     </section>
 
     <footer id="meta" class="meta"></footer>
