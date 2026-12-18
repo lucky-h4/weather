@@ -43,6 +43,17 @@ GitHub's API does allow CORS, so the PWA reads the gist from your phone.
   and adds a `sea` block to each day: state of sea, sea temperature, coastal
   warnings, wind and weather. If it fails, the days just have no `sea`. (The
   5-day forecast RSS carries the same text as the JSON feed already used.)
+- **Tides (Douglas).** `scripts/tides.py` (run by `scripts/run-tides.sh` from cron
+  on node1 at 00:10 and 12:10) fetches 7 days of high and low waters from the
+  [ADMIRALTY UK Tidal API](https://developer.admiralty.co.uk) Discovery tier
+  (`ADMIRALTY_KEY` in `~/.config/iom-weather/env`). Douglas isn't in that tier,
+  so it's predicted from Liverpool (Gladstone Dock) with a spring/neap-adjusted
+  offset, fitted to one week and good to about ±15 min and 0.3 m (see the
+  script). The licence allows caching for 24 hours only, so the tides go in a
+  small secret gist of their own that's replaced every run and deleted the run
+  after; `history.json` only carries a pointer (`tides.gist`), and the app drops
+  tides older than 24 hours. The app shows the required "Contains ADMIRALTY®
+  data" attribution.
 - **Airport METAR and TAF.** `scrape.ps1` also gets the latest EGNS METAR and
   TAF from [aviationweather.gov](https://aviationweather.gov/data/api/) (NOAA,
   free, no key) and adds them to `weather.json` as `metar` and `taf`. They're the

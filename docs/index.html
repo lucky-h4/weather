@@ -91,6 +91,19 @@
       <ul id="days-list" class="days"></ul>
     </section>
 
+    <!-- Tides at Douglas (ADMIRALTY data via node1, kept no more than 24 hours) -->
+    <section id="tides" class="glass" hidden>
+      <div class="card-head"><h2>Tides · Douglas</h2><span id="tide-sub" class="faint"></span></div>
+      <div class="countdown">
+        <span id="tide-label" class="cd-label"></span>
+        <span id="tide-value" class="cd-value"></span>
+      </div>
+      <div id="tide-now" class="small"></div>
+      <svg id="tide-chart" class="tide-chart" viewBox="0 0 320 118" role="img" aria-labelledby="tide-desc"><desc id="tide-desc"></desc></svg>
+      <div id="tide-tomorrow" class="small faint"></div>
+      <p id="tide-attrib" class="tide-attrib faint"></p>
+    </section>
+
     <!-- Airport observations (METAR) and forecast (TAF) -->
     <section id="now-card" class="glass" hidden>
       <div class="card-head"><h2>At the airport</h2><span id="now-sub" class="faint"></span></div>

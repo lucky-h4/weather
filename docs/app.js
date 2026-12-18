@@ -6,6 +6,7 @@ const KEY_GIST = 'iomw.gistId';
 const KEY_TOKEN = 'iomw.token';
 const KEY_CACHE = 'iomw.lastData';
 const KEY_HISTORY = 'iomw.lastHistory';
+const KEY_TIDES = 'iomw.tides';   // ADMIRALTY data: the licence allows caching for 24 hours at most
 const STALE_MINUTES = 120;
 const AURORAWATCH_URL = 'https://aurorawatch-api.lancs.ac.uk/0.2/status/current-status.xml';
 const KP_URL = 'https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json';
@@ -16,7 +17,7 @@ const store = {
   set(k, v) { try { v == null || v === '' ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
 };
 
-const state = { data: null, history: null, aurora: null, auroraAt: 0, dayKey: null };
+const state = { data: null, history: null, tides: null, aurora: null, auroraAt: 0, dayKey: null };
 
 // ---------- Helpers ----------
 const ICONS = {
@@ -143,6 +144,7 @@ function render() {
   renderHistory(state.history);
   renderEvents(now);
   renderDays(info);
+  renderTides(now);
   renderMeta(data);
   renderFreshness();
 }
@@ -420,6 +422,7 @@ function forecastRows(d) {
     ['Sea', s && s.state],
     ['Sea temp', s && s.seaTemp != null && `${fmtT(s.seaTemp)}C`],
     ['At sea', s && s.warnings],
+    ['Tides', tideLine(d.date)],
   ].filter(([, v]) => v);
 }
 
@@ -830,6 +833,113 @@ function renderHomeWind(data, now) {
   renderHomeExtras(data, now);
 }
 
+// ---------- Tides (Douglas, from the short-lived tides gist written by node1) ----------
+// The licence allows caching ADMIRALTY data for 24 hours, so anything older is dropped, here and in storage.
+const TIDE_MAX_AGE = 24 * 36e5;
+const tidesFresh = (doc) => doc && Array.isArray(doc.events) && Date.now() - Date.parse(doc.generatedAt) < TIDE_MAX_AGE;
+const tideEvents = () => (tidesFresh(state.tides) ? state.tides.events.map((e) => ({ ...e, t: new Date(e.t) })) : []);
+
+async function loadTides(history) {
+  let doc = null;
+  if (location.hash === '#demo') doc = demoTides(new Date());
+  else if (history && history.tides && history.tides.gist) {
+    try {
+      const r = await fetch(`https://gist.githubusercontent.com/raw/${encodeURIComponent(history.tides.gist)}/tides.json`, { cache: 'no-store' });
+      if (r.ok) doc = await r.json();
+    } catch {}
+  }
+  if (!tidesFresh(doc)) { try { doc = JSON.parse(store.get(KEY_TIDES) || 'null'); } catch { doc = null; } }
+  state.tides = tidesFresh(doc) ? doc : null;
+  store.set(KEY_TIDES, state.tides && location.hash !== '#demo' ? JSON.stringify(state.tides) : null);
+}
+
+// Made-up tides for #demo only (a 12h25m tide with a spring/neap cycle); never real data.
+function demoTides(now) {
+  const events = [];
+  const start = new Date(now); start.setHours(0, 0, 0, 0);
+  for (let t = start.valueOf() - 6 * 36e5 + 3.2 * 36e5, i = 0; t < start.valueOf() + 8 * 864e5; t += 6.21 * 36e5, i++) {
+    const amp = 2.2 + 0.9 * Math.cos((2 * Math.PI * (t - start)) / (14.77 * 864e5));
+    events.push({ type: i % 2 ? 'LW' : 'HW', t: new Date(t).toISOString(), h: Math.round((i % 2 ? 4 - amp : 4 + amp) * 10) / 10 });
+  }
+  return { generatedAt: new Date(now).toISOString(), method: 'demo', note: 'Made-up demo tides', attribution: '', events };
+}
+
+// Height at time t: cosine interpolation between the surrounding high and low waters. The data starts
+// at the day's first tide, so for drawing, one estimated tide is added before the first and after the last
+// (same spacing and height as the neighbouring tide of that kind).
+function tideHeight(ev, t) {
+  if (ev.length < 3) return null;
+  const pre = { t: new Date(2 * ev[0].t - ev[1].t), h: ev[1].h };
+  const n = ev.length, post = { t: new Date(2 * ev[n - 1].t - ev[n - 2].t), h: ev[n - 2].h };
+  const all = [pre, ...ev, post];
+  const i = all.findIndex((e) => e.t > t);
+  if (i <= 0) return null;
+  const a = all[i - 1], b = all[i];
+  return a.h + ((b.h - a.h) * (1 - Math.cos((Math.PI * (t - a.t)) / (b.t - a.t)))) / 2;
+}
+const fmtTide = (e) => `${e.type === 'HW' ? 'High' : 'Low'} ${fmtTime(e.t)} (${e.h.toFixed(1)} m)`;
+function tideLine(dateKey) {
+  const day = tideEvents().filter((e) => localDateKey(e.t) === dateKey);
+  return day.length ? day.map(fmtTide).join(' · ') : '';
+}
+
+function renderTides(now) {
+  const card = $('tides'), ev = tideEvents();
+  if (ev.length < 3) { card.hidden = true; return; }
+  card.hidden = false;
+  const doc = state.tides;
+  const next = ev.find((e) => e.t > now);
+  const h = tideHeight(ev, now);
+  $('tide-label').textContent = next ? `${next.type === 'HW' ? 'High' : 'Low'} water in` : '';
+  $('tide-value').textContent = next ? fmtDuration(next.t - now) : '';
+  // Spring or neap: today's biggest rise or fall.
+  const key = localDateKey(now);
+  const today = ev.filter((e) => localDateKey(e.t) === key);
+  const ranges = ev.slice(1).map((e, i) => ({ t: e.t, r: Math.abs(e.h - ev[i].h) })).filter((x) => localDateKey(x.t) === key);
+  const range = ranges.length ? Math.max(...ranges.map((x) => x.r)) : null;
+  const kind = range == null ? '' : range >= 5 ? 'Spring tides' : range <= 3.8 ? 'Neap tides' : 'Mid-range tides';
+  $('tide-now').textContent = [h != null && next ? `${next.type === 'HW' ? '↑ Rising' : '↓ Falling'}, ${h.toFixed(1)} m now` : '',
+    next ? `${next.type === 'HW' ? 'high' : 'low'} ${fmtTime(next.t)} (${next.h.toFixed(1)} m)` : '',
+    kind && `${kind} (range ${range.toFixed(1)} m)`].filter(Boolean).join(' · ');
+  $('tide-sub').textContent = doc.method === 'douglas' ? 'ADMIRALTY' : doc.method === 'demo' ? 'demo' : 'approx.';
+
+  // Today's curve, midnight to midnight, heights above chart datum.
+  const chart = $('tide-chart');
+  const L = 26, R = 304, T = 18, B = 92;
+  const from = new Date(now); from.setHours(0, 0, 0, 0);
+  const to = from.valueOf() + 864e5;
+  const x = (t) => L + ((t - from) / (to - from)) * (R - L);
+  const y = (v) => B - (v / 8) * (B - T);
+  const kids = [svg('desc', { id: 'tide-desc' }, `Tide at Douglas today: ${today.map(fmtTide).join(', ')}.`)];
+  const defs = svg('defs');
+  const g = svg('linearGradient', { id: 'tArea', x1: 0, x2: 0, y1: 0, y2: 1 });
+  g.append(svg('stop', { offset: 0, 'stop-color': '#5fd0e6', 'stop-opacity': '.35' }), svg('stop', { offset: 1, 'stop-color': '#5fd0e6', 'stop-opacity': '0' }));
+  defs.append(g); kids.push(defs);
+  for (const v of [0, 4, 8]) kids.push(svg('line', { class: 'grid', x1: L, x2: R, y1: y(v), y2: y(v) }), svg('text', { class: 'axis', x: L - 5, y: y(v) + 3, 'text-anchor': 'end' }, `${v}m`));
+  for (let hr = 0; hr <= 24; hr += 6) kids.push(svg('text', { class: 'axis', x: x(from.valueOf() + hr * 36e5), y: B + 14, 'text-anchor': 'middle' }, pad(hr % 24) + ':00'));
+  const pts = [];
+  for (let t = from.valueOf(); t <= to; t += 10 * 6e4) { const v = tideHeight(ev, new Date(t)); if (v != null) pts.push([x(t), y(v)]); }
+  if (pts.length > 1) {
+    const d = pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)} ${py.toFixed(1)}`).join('');
+    kids.push(svg('path', { class: 'area', d: `${d}L${pts[pts.length - 1][0].toFixed(1)} ${B}L${pts[0][0].toFixed(1)} ${B}Z` }), svg('path', { class: 'line', d }));
+  }
+  for (const e of today) {
+    const up = e.type === 'HW';
+    kids.push(svg('circle', { class: 'mark', cx: x(e.t), cy: y(e.h), r: 3 }),
+      svg('text', { class: 'lbl', x: Math.min(Math.max(x(e.t), L + 16), R - 16), y: y(e.h) + (up ? -7 : 14), 'text-anchor': 'middle' }, fmtTime(e.t)));
+  }
+  if (h != null) kids.push(svg('line', { class: 'now', x1: x(now), x2: x(now), y1: T - 6, y2: B }), svg('circle', { class: 'now-dot', cx: x(now), cy: y(h), r: 4.5 }));
+  chart.replaceChildren(...kids);
+
+  const tk = new Date(now); tk.setDate(tk.getDate() + 1);
+  const tomorrow = tideLine(localDateKey(tk));
+  $('tide-tomorrow').textContent = tomorrow ? `Tomorrow: ${tomorrow}` : '';
+  const official = el('a', { href: 'https://easytide.admiralty.co.uk/?PortID=0468', target: '_blank', rel: 'noopener', text: 'EasyTide' });
+  $('tide-attrib').replaceChildren(
+    `${doc.note || ''}${doc.note ? '. ' : ''}Heights above chart datum. Not for navigation; official times on `, official, '.',
+    doc.attribution ? el('br') : '', doc.attribution || '');
+}
+
 // ---------- History (from history.json, recorded on node1) ----------
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function svg(tag, attrs = {}, text) {
@@ -1060,7 +1170,7 @@ function tick() {
   if (localDateKey(now) !== state.dayKey) { render(); return; }
   const info = todayInfo(now);
   renderSun(now, info);
-  if (++tickCount % 60 === 0) { renderSky(now, info); renderHero(state.data, info, now); renderHomeWind(state.data, now); renderMoon(now); renderFreshness(); }
+  if (++tickCount % 60 === 0) { renderSky(now, info); renderHero(state.data, info, now); renderHomeWind(state.data, now); renderTides(now); renderMoon(now); renderFreshness(); }
 }
 
 // ---------- Data ----------
@@ -1148,6 +1258,7 @@ async function load() {
     state.data = res.value.data;
     store.set(KEY_CACHE, JSON.stringify(res.value.data));
     if (res.value.history) { state.history = res.value.history; store.set(KEY_HISTORY, JSON.stringify(res.value.history)); }
+    await loadTides(state.history);
     setStatus('');
   } catch (e) {
     if (e.setup) { showSetup(false); setStatus(''); }
@@ -1185,7 +1296,7 @@ function init() {
   });
   $('setup-cancel').addEventListener('click', () => { $('setup').hidden = true; });
   $('setup-clear').addEventListener('click', () => {
-    [KEY_GIST, KEY_TOKEN, KEY_CACHE, KEY_HISTORY].forEach((k) => store.set(k, null));
+    [KEY_GIST, KEY_TOKEN, KEY_CACHE, KEY_HISTORY, KEY_TIDES].forEach((k) => store.set(k, null));
     location.reload();
   });
   $('settings-btn').addEventListener('click', () => showSetup(true));
@@ -1198,6 +1309,7 @@ function init() {
   const cached = store.get(KEY_CACHE);
   if (cached && location.hash !== '#demo') {
     try { state.history = JSON.parse(store.get(KEY_HISTORY) || 'null'); } catch {}
+    try { const t = JSON.parse(store.get(KEY_TIDES) || 'null'); if (tidesFresh(t)) state.tides = t; else store.set(KEY_TIDES, null); } catch {}
     try { state.data = JSON.parse(cached); render(); } catch {}
   }
   load();

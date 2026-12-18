@@ -259,6 +259,20 @@ def summarise(db: sqlite3.Connection, now: datetime) -> dict:
     }
 
 
+def tides_pointer():
+    """Where the app finds today's tides: the short-lived gist written by tides.py. Only the gist ID
+    goes in history.json (whose revisions are kept forever), never the ADMIRALTY data itself."""
+    try:
+        with open(os.path.expanduser("~/.local/state/iom-weather/tides-gist.json"), encoding="utf-8") as f:
+            ptr = json.load(f)
+        made = datetime.fromisoformat(ptr["generatedAt"].replace("Z", "+00:00"))
+        if datetime.now(timezone.utc) - made > timedelta(hours=24):
+            return None   # tides.py has stopped running: don't point at data older than the licence allows
+        return {"gist": ptr["current"], "generatedAt": ptr["generatedAt"]}
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def patch_gist(files: dict) -> None:
     gist_id, token = os.environ["GIST_ID"], os.environ["GIST_TOKEN"]
     body = json.dumps({"files": {name: {"content": text} for name, text in files.items()}}).encode()
@@ -287,6 +301,7 @@ def main() -> int:
     record(db, weather)
     fetch_metars(db)
     history = summarise(db, datetime.now(TZ))
+    history["tides"] = tides_pointer()
     history_text = json.dumps(history, indent=1)
 
     if dry:
