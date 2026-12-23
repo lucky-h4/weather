@@ -9,6 +9,7 @@
   - Sea state, sea temperature and coastal warnings per day come from the coastal (shipping)
     forecast RSS: https://weather.gov.im/5-day-coastal-forecast/rss5dayshippingforecast
   - The latest EGNS METAR and TAF come from aviationweather.gov.
+  - Ferry sailings and their status come from https://www.steam-packet.com/sailing-status
 
   If GIST_ID and GIST_TOKEN environment variables are set, the result is
   written to weather.json in that gist. Otherwise it is written to -OutFile.
@@ -19,7 +20,8 @@
 param(
   [string]$OutFile = "weather.json",
   [string]$HomeHtmlFile,   # optional: parse a saved homepage instead of fetching (testing)
-  [string]$FeedJsonFile    # optional: parse a saved feed instead of fetching (testing)
+  [string]$FeedJsonFile,   # optional: parse a saved feed instead of fetching (testing)
+  [string]$SailingsHtmlFile # optional: parse a saved sailing status page instead of fetching (testing)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -164,6 +166,45 @@ try {
 }
 foreach ($d in $days) { $d['sea'] = if ($coastal.ContainsKey($d.date)) { $coastal[$d.date] } else { $null } }
 
+# ---------- Ferry sailings (Steam Packet) ----------
+# The status page lists about 5 days of sailings: an <h3> per day, then one "itemRow <status>" per
+# sailing, where <status> is scheduled, ontime, departed, arrived, delayed, atrisk or cancelled.
+# Optional: if it fails or the layout changes, sailings is null and the app shows nothing.
+function Get-Sailings([string]$Html) {
+  $start = $Html.IndexOf('latestSailingsWrapper')
+  if ($start -lt 0) { return $null }
+  $body = $Html.Substring($start)
+  $gb = [Globalization.CultureInfo]::GetCultureInfo('en-GB')
+  $items = @(foreach ($day in ($body -split '<h3>' | Select-Object -Skip 1)) {
+    $date = [datetime]::MinValue
+    $head = ConvertFrom-Html ($day -split '</h3>')[0]
+    if (-not [datetime]::TryParseExact($head, 'dddd, d MMMM yyyy', $gb, 'None', [ref]$date)) { continue }
+    foreach ($row in ($day -split '<div class="itemRow ' | Select-Object -Skip 1)) {
+      $depart = Get-Match $row 'class="departure">.*?class="value">(.*?)</div>'
+      if ($depart -notmatch '^\d{2}:\d{2}$') { continue }
+      [ordered]@{
+        depart = "$($date.ToString('yyyy-MM-dd'))T${depart}:00"   # Isle of Man local time
+        from   = Get-Match $row 'class="departure">.*?class="destination">(.*?)</div>'
+        to     = Get-Match $row 'class="arrival">.*?class="destination">(.*?)</div>'
+        status = ($row -split '"')[0].Trim().ToLower()
+        label  = Get-Match $row 'class="status">\s*<div class="value">(.*?)</div>'
+      }
+    }
+  })
+  if ($items.Count -eq 0) { return $null }
+  return [ordered]@{ updated = Get-Match $body 'class="time">(.*?)</span>'; items = $items }
+}
+
+$sailings = $null
+try {
+  $sailHtml = if ($SailingsHtmlFile) { Get-Content -Raw -Encoding utf8 $SailingsHtmlFile }
+    else { (Invoke-WebRequest -Uri 'https://www.steam-packet.com/sailing-status' -Headers @{ 'User-Agent' = 'iom-weather-pwa' } -TimeoutSec 20).Content }
+  $sailings = Get-Sailings $sailHtml
+  if (-not $sailings) { Write-Warning 'Sailing status: no sailings found on the page (layout changed?)' }
+} catch {
+  Write-Warning "Sailing status failed: $($_.Exception.Message)"
+}
+
 # ---------- Current conditions (homepage) ----------
 # The airport observations are often missing (e.g. overnight). When that happens `current` is null
 # and `currentNote` keeps the block's visible text, so we can see what the site said.
@@ -295,6 +336,7 @@ $result = [ordered]@{
   currentNote = $currentNote
   metar      = $metar
   taf        = $taf
+  sailings   = $sailings
   warnings   = $warnings
   days       = @($days)
 }

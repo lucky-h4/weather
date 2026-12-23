@@ -54,6 +54,11 @@ GitHub's API does allow CORS, so the PWA reads the gist from your phone.
   after; `history.json` only carries a pointer (`tides.gist`), and the app drops
   tides older than 24 hours. The app shows the required "Contains ADMIRALTY®
   data" attribution.
+- **Ferry sailings.** `scrape.ps1` reads the
+  [Steam Packet sailing status page](https://www.steam-packet.com/sailing-status)
+  (about 5 days of sailings) into `sailings`. The app sums up the next 72 hours
+  in one pill: as scheduled, or what's cancelled, at risk or delayed. If the page
+  can't be read, or the data is over 3 hours old, there's no pill.
 - **Airport METAR and TAF.** `scrape.ps1` also gets the latest EGNS METAR and
   TAF from [aviationweather.gov](https://aviationweather.gov/data/api/) (NOAA,
   free, no key) and adds them to `weather.json` as `metar` and `taf`. They're the

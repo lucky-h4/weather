@@ -83,13 +83,8 @@ a { color: var(--accent); }
 
 .top { flex-wrap: wrap; }
 .top-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; flex-basis: 100%; }
-.freshness, .pill { display: inline-flex; align-items: center; gap: 6px; margin: 0 !important; font-size: .75rem; color: var(--faint);
+.freshness { display: inline-flex; align-items: center; gap: 6px; margin: 0 !important; font-size: .75rem; color: var(--faint);
   padding: 2px 10px 2px 8px; border-radius: 99px; background: var(--glass); border: 1px solid var(--edge); }
-.pill { color: var(--text); text-decoration: none; }
-.pill:active { background: var(--glass-strong); }
-.tide-pill::before { content: '🌊'; font-size: .8rem; }
-html { scroll-behavior: smooth; }
-main > section, main > div { scroll-margin-top: 12px; }
 .freshness::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--fc, var(--green)); box-shadow: 0 0 8px var(--fc, var(--green)); }
 .freshness.f-amber { --fc: var(--amber); }
 .freshness.f-red { --fc: var(--red); color: var(--text); }

@@ -346,6 +346,37 @@ function rainSpellText(h, now) {
   return { text: days >= 2 ? `🌤️ Dry for ${days} days` : `🌤️ Dry since ${when}` };
 }
 
+// "🌊 High tide 17:52": the next high water at Douglas.
+function tideChip(now) {
+  const hw = tideEvents().find((e) => e.type === 'HW' && e.t > now);
+  if (!hw) return null;
+  return { text: `🌊 High tide ${fmtTime(hw.t)}${localDateKey(hw.t) !== localDateKey(now) ? ' tmrw' : ''}` };
+}
+
+// Steam Packet sailings over the next 72 hours: "as scheduled", or what's at risk, delayed or cancelled.
+// Says nothing if the data is missing or over 3 hours old, rather than giving false reassurance.
+const SAILING_OK = ['scheduled', 'ontime', 'departed', 'arrived'];
+function sailingChip(data, now) {
+  const list = data.sailings && data.sailings.items;
+  if (!list || !list.length || now - Date.parse(data.fetchedAt) > 3 * 36e5) return null;
+  const all = list.map((s) => ({ ...s, t: new Date(s.depart), ok: SAILING_OK.includes(s.status) }));
+  // A delayed sailing still counts for a while after its original departure time.
+  const next = all.filter((s) => s.t - now < 72 * 36e5 && (s.t > now || (s.status === 'delayed' && now - s.t < 12 * 36e5)));
+  if (!next.length) return null;
+  const bad = next.filter((s) => !s.ok);
+  if (!bad.length) return { text: '⛴️ Sailings as scheduled, next 72h' };
+  const word = (s) => (s.label || s.status).toLowerCase();
+  if (bad.length === 1) {
+    const s = bad[0], day = localDateKey(s.t) === localDateKey(now) ? '' : `${s.t.toLocaleDateString('en-GB', { weekday: 'short' })} `;
+    return { text: `⛴️ ${day}${fmtTime(s.t)} ${s.from}–${s.to} ${word(s)}`, hot: true };
+  }
+  const counts = {};
+  for (const s of bad) counts[word(s)] = (counts[word(s)] || 0) + 1;
+  const rank = (w) => { const i = ['cancelled', 'at risk', 'delayed'].indexOf(w); return i < 0 ? 9 : i; };
+  const parts = Object.keys(counts).sort((a, b) => rank(a) - rank(b)).map((w) => `${counts[w]} ${w}`);
+  return { text: `⛴️ Sailings: ${parts.join(', ')}`, hot: true };
+}
+
 function renderInsights(data, info, now) {
   const { today } = info;
   const chips = [];
@@ -397,7 +428,10 @@ function renderInsights(data, info, now) {
   }
 
   // At most five: highlighted ones (warnings, frost now, big gusts, aurora...) first, then the rest in order.
-  const top = [...chips.filter((c) => c.hot), ...chips.filter((c) => !c.hot)].slice(0, 5);
+  // The tide and sailings always show as well; disrupted sailings go to the front.
+  const five = [...chips.filter((c) => c.hot), ...chips.filter((c) => !c.hot)].slice(0, 5);
+  const sail = sailingChip(data, now);
+  const top = [sail && sail.hot && sail, ...five, tideChip(now), sail && !sail.hot && sail].filter(Boolean);
   $('insights').replaceChildren(...top.map((c) => el('li', { class: c.hot ? 'hot' : '', text: c.text })));
 }
 
@@ -894,20 +928,8 @@ function tideLine(dateKey) {
   return day.length ? day.map(fmtTide).join(' · ') : '';
 }
 
-// Pill under the date: the next high tide (tap to jump to the Tides card).
-function renderTidePill(now, ev) {
-  const pill = $('tide-pill');
-  const hw = ev.find((e) => e.type === 'HW' && e.t > now);
-  if (!hw) { pill.hidden = true; return; }
-  const tmrw = localDateKey(hw.t) !== localDateKey(now) ? ' tmrw' : '';
-  pill.textContent = `High tide ${fmtTime(hw.t)}${tmrw}`;
-  pill.title = `High water at Douglas ${fmtWhen(hw.t)}, ${hw.h.toFixed(1)} m (in ${fmtDuration(hw.t - now)})`;
-  pill.hidden = false;
-}
-
 function renderTides(now) {
   const card = $('tides'), ev = tideEvents();
-  renderTidePill(now, ev);
   if (ev.length < 3) { card.hidden = true; return; }
   card.hidden = false;
   const doc = state.tides;
@@ -1193,7 +1215,7 @@ function tick() {
   if (localDateKey(now) !== state.dayKey) { render(); return; }
   const info = todayInfo(now);
   renderSun(now, info);
-  if (++tickCount % 60 === 0) { renderSky(now, info); renderHero(state.data, info, now); renderHomeWind(state.data, now); renderTides(now); renderMoon(now); renderFreshness(); }
+  if (++tickCount % 60 === 0) { renderSky(now, info); renderHero(state.data, info, now); renderInsights(state.data, info, now); renderHomeWind(state.data, now); renderTides(now); renderMoon(now); renderFreshness(); }
 }
 
 // ---------- Data ----------

@@ -1,30 +1,26 @@
 {
-  "fetchedAt": "2026-12-18T08:56:07Z",
-  "issuedOn": "2026-12-18T05:05:00",
-  "forecaster": "Colin Gartshore",
+  "fetchedAt": "2026-12-23T11:43:16Z",
+  "issuedOn": "2026-12-23T08:00:00",
+  "forecaster": "David Britton",
   "source": "https://weather.gov.im",
   "current": {
     "location": "Currently at Isle of Man Airport",
-    "temp": "9",
-    "conditions": "Broken clouds",
-    "wind": "14 mph South westerly"
+    "temp": "12",
+    "conditions": "Few clouds",
+    "wind": "29 mph South westerly"
   },
   "currentNote": null,
   "metar": {
-    "obsTime": "2026-12-18T08:20:00Z",
-    "temp": 9,
-    "dewp": 7,
+    "obsTime": "2026-12-23T11:20:00Z",
+    "temp": 12,
+    "dewp": 9,
     "wdir": 250,
-    "wspd": 14,
+    "wspd": 28,
     "wgst": null,
-    "visM": 10000,
-    "qnh": 984,
+    "visM": 9000,
+    "qnh": 1011,
     "cavok": false,
     "clouds": [
-      {
-        "cover": "SCT",
-        "base": 1400
-      },
       {
         "cover": "BKN",
         "base": 2000
@@ -32,189 +28,301 @@
     ],
     "wx": null,
     "fltCat": "MVFR",
-    "raw": "METAR EGNS 180820Z 25014KT 9999 8000W SCT014 BKN020 09/07 Q0984 NOSIG"
+    "raw": "METAR EGNS 231120Z 25028KT 9000 BKN020 12/09 Q1011 NOSIG"
   },
   "taf": {
-    "issued": "2026-12-18T08:15:00Z",
-    "from": "2026-12-18T09:00:00Z",
-    "to": "2026-12-18T18:00:00Z",
-    "raw": "TAF EGNS 180815Z 1809/1818 23018KT 9999 FEW009 BKN018 PROB30 TEMPO 1809/1818 8000 SHRA BKN014",
+    "issued": "2026-12-23T11:01:00Z",
+    "from": "2026-12-23T12:00:00Z",
+    "to": "2026-12-23T21:00:00Z",
+    "raw": "TAF EGNS 231101Z 2312/2321 24030G40KT 9999 FEW015 SCT020 PROB40 TEMPO 2312/2321 8000",
     "periods": [
       {
-        "from": "2026-12-18T09:00:00Z",
-        "to": "2026-12-18T18:00:00Z",
+        "from": "2026-12-23T12:00:00Z",
+        "to": "2026-12-23T21:00:00Z",
         "change": null,
         "prob": null,
-        "wdir": 230,
-        "wspd": 18,
-        "wgst": null,
+        "wdir": 240,
+        "wspd": 30,
+        "wgst": 40,
         "visM": 10000,
         "wx": null,
         "clouds": [
           {
             "cover": "FEW",
-            "base": 900
+            "base": 1500
           },
           {
-            "cover": "BKN",
-            "base": 1800
+            "cover": "SCT",
+            "base": 2000
           }
         ]
       },
       {
-        "from": "2026-12-18T09:00:00Z",
-        "to": "2026-12-18T18:00:00Z",
+        "from": "2026-12-23T12:00:00Z",
+        "to": "2026-12-23T21:00:00Z",
         "change": "TEMPO",
-        "prob": 30,
+        "prob": 40,
         "wdir": null,
         "wspd": null,
         "wgst": null,
         "visM": 8000,
-        "wx": "SHRA",
-        "clouds": [
-          {
-            "cover": "BKN",
-            "base": 1400
-          }
-        ]
+        "wx": null,
+        "clouds": []
+      }
+    ]
+  },
+  "sailings": {
+    "updated": "11:32 23/12/26",
+    "items": [
+      {
+        "depart": "2026-12-23T02:15:00",
+        "from": "Heysham",
+        "to": "Douglas",
+        "status": "arrived",
+        "label": "Arrived"
+      },
+      {
+        "depart": "2026-12-23T07:57:00",
+        "from": "Douglas",
+        "to": "Heysham",
+        "status": "departed",
+        "label": "Departed"
+      },
+      {
+        "depart": "2026-12-23T09:20:00",
+        "from": "Douglas",
+        "to": "Larne",
+        "status": "arrived",
+        "label": "Arrived"
+      },
+      {
+        "depart": "2026-12-23T13:45:00",
+        "from": "Heysham",
+        "to": "Douglas",
+        "status": "scheduled",
+        "label": "Scheduled"
+      },
+      {
+        "depart": "2026-12-23T15:45:00",
+        "from": "Larne",
+        "to": "Douglas",
+        "status": "scheduled",
+        "label": "Scheduled"
+      },
+      {
+        "depart": "2026-12-23T19:15:00",
+        "from": "Douglas",
+        "to": "Heysham",
+        "status": "scheduled",
+        "label": "Scheduled"
+      },
+      {
+        "depart": "2026-12-24T02:15:00",
+        "from": "Heysham",
+        "to": "Douglas",
+        "status": "scheduled",
+        "label": "Scheduled"
+      },
+      {
+        "depart": "2026-12-24T08:00:00",
+        "from": "Douglas",
+        "to": "Heysham",
+        "status": "scheduled",
+        "label": "Scheduled"
+      },
+      {
+        "depart": "2026-12-24T13:45:00",
+        "from": "Heysham",
+        "to": "Douglas",
+        "status": "scheduled",
+        "label": "Scheduled"
+      },
+      {
+        "depart": "2026-12-26T07:30:00",
+        "from": "Douglas",
+        "to": "Liverpool",
+        "status": "scheduled",
+        "label": "Scheduled"
+      },
+      {
+        "depart": "2026-12-26T10:00:00",
+        "from": "Douglas",
+        "to": "Heysham",
+        "status": "scheduled",
+        "label": "Scheduled"
+      },
+      {
+        "depart": "2026-12-26T15:45:00",
+        "from": "Heysham",
+        "to": "Douglas",
+        "status": "scheduled",
+        "label": "Scheduled"
+      },
+      {
+        "depart": "2026-12-26T19:00:00",
+        "from": "Liverpool",
+        "to": "Douglas",
+        "status": "scheduled",
+        "label": "Scheduled"
+      },
+      {
+        "depart": "2026-12-27T07:30:00",
+        "from": "Douglas",
+        "to": "Liverpool",
+        "status": "scheduled",
+        "label": "Scheduled"
+      },
+      {
+        "depart": "2026-12-27T14:00:00",
+        "from": "Liverpool",
+        "to": "Douglas",
+        "status": "scheduled",
+        "label": "Scheduled"
+      },
+      {
+        "depart": "2026-12-27T20:00:00",
+        "from": "Douglas",
+        "to": "Heysham",
+        "status": "scheduled",
+        "label": "Scheduled"
       }
     ]
   },
   "warnings": [],
   "days": [
     {
-      "date": "2026-12-18",
-      "icon": "scattered-showers",
-      "maxTemp": "10",
-      "minTemp": "7",
+      "date": "2026-12-23",
+      "icon": "white-cloud",
+      "maxTemp": "12",
+      "minTemp": "8",
       "windDirection": "south-west",
-      "windSpeed": "20",
-      "windComments": "Southwest 15-20, 20-25 in places, veering west or southwest for a time, then backing south or southeast 25 later in evening, 30 gusts 40 in places.",
-      "visibility": "Good, occasionally moderate in rain. Hill fog at times.",
-      "rainfall": "3-10",
+      "windSpeed": "25",
+      "windComments": "Southwest or west-southwest 20-25, increasing 25-30 for a while with gusts 40 in places.",
+      "visibility": "Good, possibly moderate in rain and drizzle. Hill fog, becoming patchy. ,",
+      "rainfall": "0.5-2",
       "rainComments": "",
       "forecast": [
-        "Cloudy this morning with a few patchy outbreaks of rain, these then clearing around lunchtime to leave the afternoon dry with sunny intervals. Mainly fresh winds, then rain will arrive during the evening as winds back to the south or southeast and become strong. Maximum temperature 10°C.",
-        "Comments: Strong winds."
-      ],
-      "warning": "",
-      "sunrise": "08:33",
-      "sunset": "15:56",
-      "sea": {
-        "warnings": "Strong winds, local gales later.",
-        "wind": "South or Southwest 5 or 6, veering West or Southwest later this morning, then backing South or Southeast this evening and at first tonight and increasing 6 or 7, occasionally gale 8 to west of island.",
-        "state": "Moderate, building moderate or rough early tonight.",
-        "weather": "Patchy rain at first clearing, heavier rain this evening and tonight.",
-        "visibility": "Good, falling moderate or poor in rain.",
-        "seaTemp": 12.0
-      }
-    },
-    {
-      "date": "2026-12-19",
-      "icon": "scattered-showers",
-      "maxTemp": "10",
-      "minTemp": "6",
-      "windDirection": "south-east",
-      "windSpeed": "15",
-      "windComments": "South or southeast 25, 30 gusts 40 in places, decreasing east 10 through the day, backing backing north or northwest 10-15 early in night.",
-      "visibility": "Good, occasionally moderate in rain or showers. Patchy hill fog.",
-      "rainfall": "2-7",
-      "rainComments": "",
-      "forecast": [
-        "Rain at first tomorrow soon clearing, leaving sunny intervals and scattered showers as the strong winds at first fall light by the afternoon. One or two showers possible in evening. Maximum temperature 10°C.",
-        "Comments: Strong winds at first."
-      ],
-      "warning": "",
-      "sunrise": "08:34",
-      "sunset": "15:56",
-      "sea": {
-        "warnings": "Strong to gale force winds at first.",
-        "wind": "South or Southeast 6 or 7, occasionally gale 8 to west of island, but steadily decreasing East or Southeast 3 or 4 through morning and afternoon. Backing North or Northwest late in day.",
-        "state": "Moderate or rough, falling slight or moderate.",
-        "weather": "Rain, clearing to scattered showers.",
-        "visibility": "Good, falling moderate or poor at times in rain and showers.",
-        "seaTemp": 12.0
-      }
-    },
-    {
-      "date": "2026-12-20",
-      "icon": "light-rain",
-      "maxTemp": "9",
-      "minTemp": "6",
-      "windDirection": "north-west",
-      "windSpeed": "30",
-      "windComments": "North or northwest 10, gradually increasing 25-30 gusts 40 through the morning, 35 gusts 45-50 in places, then steadily decreasing west or northwest 10-15 later.",
-      "visibility": "Good, occasionally moderate in rain. Hill fog until later.",
-      "rainfall": "1-5",
-      "rainComments": "",
-      "forecast": [
-        "Outbreaks of rain developing on Sunday morning as the northwest winds increase strong to gale force. The rain will clear during the afternoon as the winds ease, then a dry evening as winds fall light. Maximum temperature 9°C.",
-        "Comments: Strong to gale force winds for a time."
-      ],
-      "warning": "",
-      "sunrise": "08:35",
-      "sunset": "15:56",
-      "sea": {
-        "warnings": "Strong to gale force winds.",
-        "wind": "North or Northwest 3 or 4, gradually increasing 6 to gale 8 through morning, then decreasing West or Northwest 3 or 4 later in day.",
-        "state": "Slight or moderate, building moderate or rough for a time.",
-        "weather": "Rain at times, clearing later.",
-        "visibility": "Good, occasionally moderate or poor in rain.",
-        "seaTemp": 12.0
-      }
-    },
-    {
-      "date": "2026-12-21",
-      "icon": "heavy-rain",
-      "maxTemp": "9",
-      "minTemp": "6",
-      "windDirection": "south",
-      "windSpeed": "22",
-      "windComments": "West 10-15. backing and increasing south 15-20, 20-25 in places, veering west or northwest later.",
-      "visibility": "Good, occasionally moderate in rain. Hill fog for a time.",
-      "rainfall": "3-10",
-      "rainComments": "",
-      "forecast": [
-        "Dry at first, but rain developing during morning, this then clearing later in afternoon or evening. Fresh to strong winds, the maximum temperature 9°C.",
-        "Comments: Strong winds in places."
-      ],
-      "warning": "",
-      "sunrise": "08:35",
-      "sunset": "15:57",
-      "sea": {
-        "warnings": "Strong winds later.",
-        "wind": "West 3 or 4. backing and increasing South 5 or 6, veering west or northwest later.",
-        "state": "Slight or moderate, building moderate.",
-        "weather": "Fair, then rain for a time.",
-        "visibility": "Good, falling moderate or poor in rain.",
-        "seaTemp": 12.0
-      }
-    },
-    {
-      "date": "2026-12-22",
-      "icon": "sunny-intervals",
-      "maxTemp": "9",
-      "minTemp": "5",
-      "windDirection": "west",
-      "windSpeed": "18",
-      "windComments": "West or northwest 15-20, 20-25 in places, decreasing 10-15, 15-20 in places.",
-      "visibility": "Good.",
-      "rainfall": "0",
-      "rainComments": "",
-      "forecast": [
-        "Dry, with sunny/ clear spells. Fresh to strong winds at first, these then easing. Maximum temperature 9°C.",
-        "Comments: Start of a quieter few days."
+        "Cloudy and mostly dry today, and rather mild with temperatures up to 12 Celsius in fresh to strong southwest winds.",
+        "Comments: Strong winds. Chance of a little coastal overtopping at high tide (approx. 10:16 and 22:49)."
       ],
       "warning": "",
       "sunrise": "08:36",
-      "sunset": "15:57",
+      "sunset": "15:58",
       "sea": {
-        "warnings": "Strong winds at first.",
-        "wind": "West or Northwest 5 or 6, decreasing 4 or 5.",
-        "state": "Moderate, falling slight or moderate.",
-        "weather": "Fair.",
-        "visibility": "Good.",
+        "warnings": "Strong winds.",
+        "wind": "Southwest or west-southwest 5 or 6, increasing 6 or 7 for a while during the day.",
+        "state": "Moderate or rough.",
+        "weather": "Patchy rain and drizzle.",
+        "visibility": "Good, occasionally moderate or poor in rain and drizzle.",
         "seaTemp": 12.0
+      }
+    },
+    {
+      "date": "2026-12-24",
+      "icon": "grey-cloud",
+      "maxTemp": "13",
+      "minTemp": "10",
+      "windDirection": "south-west",
+      "windSpeed": "22",
+      "windComments": "Southwest 20-25.",
+      "visibility": "Mostly good. Patchy hill fog.",
+      "rainfall": "0-2",
+      "rainComments": "",
+      "forecast": [
+        "Cloudy, breezy and very mild on Thursday, mostly dry with only a few patches of rain and drizzle at times. Fresh or strong southwest winds, the maximum temperature 13°C.",
+        "Comments: Strong winds. Slight coastal overtopping at high tide (approx. 11:08 and 23:39)."
+      ],
+      "warning": "",
+      "sunrise": "08:37",
+      "sunset": "15:58",
+      "sea": {
+        "warnings": "Strong winds.",
+        "wind": "Southwest or west-southwest 5 or 6, briefly decreasing 4 or 5 for a while in the morning, backing south-southwest 5 or 6 later.",
+        "state": "Mostly moderate, becoming moderate or rough later.",
+        "weather": "Mainly fair, just patchy rain or drizzle at times.",
+        "visibility": "Good, occasionally moderate.",
+        "seaTemp": 12.0
+      }
+    },
+    {
+      "date": "2026-12-25",
+      "icon": "light-rain",
+      "maxTemp": "12",
+      "minTemp": "8",
+      "windDirection": "south-west",
+      "windSpeed": "20",
+      "windComments": "Southwest or south-southwest 20-25, occasional 25-30 gusts 40 in places. Veering west 15-20 for a while PM.",
+      "visibility": "Good, occasionally moderate in rain. Hill fog.",
+      "rainfall": "3-7",
+      "rainComments": "",
+      "forecast": [
+        "A largely dry but cloudy Christmas morning, then patchy light rain possible during the afternoon before becoming more persistent later in the evening. Fresh to strong west or southwest winds at times, and still mild with the best temperature 11 or 12°C.",
+        "Comments: Strong winds."
+      ],
+      "warning": "",
+      "sunrise": "08:37",
+      "sunset": "15:59",
+      "sea": {
+        "warnings": "Strong winds.",
+        "wind": "Southwest or south-southwest 5 or 6 occasional 7 at first, veering west 4 or 5..",
+        "state": "Moderate or rough, becoming slight or moderate.",
+        "weather": "Occasional rain and drizzle.",
+        "visibility": "Good, occasionally moderate or poor.",
+        "seaTemp": 12.0
+      }
+    },
+    {
+      "date": "2026-12-26",
+      "icon": "isolated-showers",
+      "maxTemp": "9",
+      "minTemp": "4",
+      "windDirection": "west",
+      "windSpeed": "25",
+      "windComments": "West or southwest 15-20 soon increasing 25-30, gusts 40, veering west 20-25 by midnight.",
+      "visibility": "Good, occasionally moderate or poor in precipitation. Hill fog at first.",
+      "rainfall": "2-5",
+      "rainComments": "",
+      "forecast": [
+        "Outbreaks of rain at first through the morning, clearing later in the morning leaving only a few isolated showers and sunny spells developing. Fresh or strong west-southwesterly winds, and colder than of late; top temperature 9°C.",
+        "Comments: Strong wind. Coastal overtopping in west at high tide (12:48pm)."
+      ],
+      "warning": "",
+      "sunrise": "08:37",
+      "sunset": "16:00",
+      "sea": {
+        "warnings": "Strong winds.",
+        "wind": "West or southwest 4 or 5, soon increasing west-southwest 6 or 7, veering west 5 or 6 by midnight.",
+        "state": "Slight or moderate at first, becoming moderate or rough.",
+        "weather": "Rain quickly clearing to scattered showers.",
+        "visibility": "Good, possibly moderate or poor at first.",
+        "seaTemp": 12.0
+      }
+    },
+    {
+      "date": "2026-12-27",
+      "icon": "grey-cloud",
+      "maxTemp": "11",
+      "minTemp": "9",
+      "windDirection": "west",
+      "windSpeed": "22",
+      "windComments": "West 20-25, occasional 25-30.",
+      "visibility": "Good, occasionally moderate in drizzly rain. Hill fog at times.",
+      "rainfall": "0.5-1",
+      "rainComments": "",
+      "forecast": [
+        "Mostly cloudy with patchy light rain or drizzle at times, and fresh or strong westerly winds. Top temperature of 11 Celsius.",
+        "Comments: Strong wind."
+      ],
+      "warning": "",
+      "sunrise": "08:37",
+      "sunset": "16:01",
+      "sea": {
+        "warnings": "Strong wind.",
+        "wind": "West 5 or 6, perhaps occasional 7.",
+        "state": "Moderate, becoming slight or moderate for a while.",
+        "weather": "A little rain & drizzle at times.",
+        "visibility": "Good, falling moderate at times.",
+        "seaTemp": 11.0
       }
     }
   ]
