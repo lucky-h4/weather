@@ -90,7 +90,7 @@ hourly backup.
 - **The log** is `~/.local/state/iom-weather.log`, trimmed nightly.
 - **`history.json`** holds the last 48 hours of temperature and pressure, 14
   days of observed vs forecast, and records (coldest, warmest, windiest,
-  strongest gust, pressure range). The app shows it as the "Last 24 hours" card
+  strongest gust, pressure range). The app shows it as the "Last 48 hours" card
   and the pressure chart. `history.py` stores every EGNS METAR in a `metar`
   table; the first run backfilled about 10 days. Temperatures come from the
   METARs, which are timestamped and keep coming when the website's reading drops

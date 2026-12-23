@@ -612,6 +612,15 @@ function renderNow(data, h, now) {
   $('raw-taf').textContent = (data.taf && data.taf.raw) || '';
 }
 
+// Time marks for the 48-hour charts: each local midnight (labelled with the day it starts) and midday.
+const weekday = (t) => new Date(t).toLocaleDateString('en-GB', { weekday: 'short' });
+function dayMarks(from, to) {
+  const out = [], d = new Date(from);
+  d.setHours(d.getHours() < 12 ? 0 : 12, 0, 0, 0);
+  for (; d <= to; d.setHours(d.getHours() + 12)) if (d >= from) out.push({ t: d.valueOf(), midnight: d.getHours() === 0, label: d.getHours() === 0 ? weekday(d) : fmtTime(d) });
+  return out;
+}
+
 function renderPressure(m, h) {
   const pts = ((h && h.pressure) || []).map((p) => ({ t: Date.parse(p.t), v: p.hpa })).filter((p) => p.v != null);
   const wrap = $('p-wrap'), chart = $('p-chart');
@@ -627,6 +636,8 @@ function renderPressure(m, h) {
   const first = pts[0], last = pts[pts.length - 1];
   chart.replaceChildren(svg('desc', { id: 'p-desc' }, `Pressure over 48 hours, from ${first.v} to ${last.v} hPa.`),
     svg('line', { class: 'grid', x1: L, x2: R, y1: B, y2: B }),
+    ...dayMarks(from, now).filter((k) => k.midnight).flatMap((k) => [svg('line', { class: 'midnight', x1: x(k.t), x2: x(k.t), y1: T - 4, y2: B }),
+      svg('text', { class: 'day', x: x(k.t), y: B + 13, 'text-anchor': 'middle' }, k.label)]),
     svg('path', { class: 'line', d }),
     svg('circle', { class: 'mark', cx: x(last.t), cy: y(last.v), r: 3.5 }),
     svg('text', { class: 'lbl', x: L - 6, y: y(first.v) + 4, 'text-anchor': 'end' }, String(first.v)),
@@ -1026,7 +1037,7 @@ function renderHistory(h) {
   const card = $('history');
   if (!h || !h.hours) { card.hidden = true; return; }
   card.hidden = false;
-  const now = Date.now(), from = now - 24 * 36e5;
+  const now = Date.now(), from = now - 48 * 36e5;
   // temp null = the airport had no reading (or the scraper didn't run): a gap, not a value.
   const raw = h.hours.map((p) => ({ t: new Date(p.t).valueOf(), v: typeof p.temp === 'number' ? p.temp : null })).filter((p) => p.t >= from - 36e5);
   const pts = raw.filter((p) => p.v != null);
@@ -1064,10 +1075,10 @@ function renderHistory(h) {
     for (let v = lo; v <= hi; v += step) {
       chart.append(svg('line', { class: 'grid', x1: L, x2: R, y1: y(v), y2: y(v) }), svg('text', { class: 'axis', x: L - 5, y: y(v) + 3, 'text-anchor': 'end' }, `${v}°`));
     }
-    // X labels every 6 hours on the local clock.
-    const tick = new Date(from); tick.setMinutes(0, 0, 0); tick.setHours(Math.ceil(tick.getHours() / 6) * 6);
-    for (let t = tick.valueOf(); t <= now; t += 6 * 36e5) {
-      chart.append(svg('text', { class: 'axis', x: x(t), y: B + 14, 'text-anchor': 'middle' }, fmtTime(new Date(t))));
+    // X axis: midday, and a faint line at each midnight labelled with the day that starts there.
+    for (const k of dayMarks(from, now)) {
+      if (k.midnight) chart.append(svg('line', { class: 'midnight', x1: x(k.t), x2: x(k.t), y1: T - 6, y2: B }));
+      chart.append(svg('text', { class: k.midnight ? 'day' : 'axis', x: x(k.t), y: B + 18, 'text-anchor': 'middle' }, k.label));
     }
 
     // Solid line and soft area through real readings; a dotted line joins across gaps.
@@ -1105,7 +1116,7 @@ function renderHistory(h) {
     // Put the latest label on the side away from the incoming line.
     const prev = vis[vis.length - 2];
     label(last, fmtT(last.v), prev ? prev.v <= last.v : last.v < (lo + hi) / 2);
-    $('h-desc').textContent = `Temperature over the last 24 hours: low ${fmtT(lowP.v)}, high ${fmtT(highP.v)}, latest ${fmtT(last.v)}.`;
+    $('h-desc').textContent = `Temperature over the last 48 hours: low ${fmtT(lowP.v)}, high ${fmtT(highP.v)}, latest ${fmtT(last.v)}.`;
 
     // Crosshair + tooltip, snapping to the nearest reading.
     const cross = svg('line', { class: 'cross', y1: T - 6, y2: B, visibility: 'hidden' });
@@ -1118,7 +1129,7 @@ function renderHistory(h) {
       const p = vis.reduce((a, b) => (Math.abs(x(b.t) - vx) < Math.abs(x(a.t) - vx) ? b : a));
       cross.setAttribute('x1', x(p.t)); cross.setAttribute('x2', x(p.t)); cross.setAttribute('visibility', 'visible');
       dot.setAttribute('cx', x(p.t)); dot.setAttribute('cy', y(p.v)); dot.setAttribute('visibility', 'visible');
-      tip.replaceChildren(el('strong', { text: fmtT(p.v) }), fmtTime(new Date(p.t)));
+      tip.replaceChildren(el('strong', { text: fmtT(p.v) }), `${weekday(p.t)} ${fmtTime(new Date(p.t))}`);
       tip.style.left = `${Math.min(Math.max((x(p.t) / 320) * 100, 14), 86)}%`;
       tip.hidden = false;
     };

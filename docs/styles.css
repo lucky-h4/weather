@@ -144,6 +144,8 @@ a { color: var(--accent); }
 .p-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .p-chart { width: 100%; height: auto; display: block; overflow: visible; margin-top: 4px; }
 .p-chart .grid { stroke: rgba(255, 255, 255, .14); stroke-width: 1; shape-rendering: crispEdges; }
+.p-chart .midnight, .h-chart .midnight { stroke: rgba(255, 255, 255, .3); stroke-width: 1; stroke-dasharray: 2 3; }
+.p-chart .day, .h-chart .day { fill: var(--text); font-size: 10px; font-weight: 600; }
 .p-chart .line { fill: none; stroke: #c7b8ff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .p-chart .mark { fill: #c7b8ff; stroke: rgba(10, 20, 45, .85); stroke-width: 2; }
 .p-chart .lbl { fill: var(--text); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
