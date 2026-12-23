@@ -56,9 +56,10 @@ GitHub's API does allow CORS, so the PWA reads the gist from your phone.
   data" attribution.
 - **Ferry sailings.** `scrape.ps1` reads the
   [Steam Packet sailing status page](https://www.steam-packet.com/sailing-status)
-  (about 5 days of sailings) into `sailings`. The app sums up the next 72 hours
-  in one pill: as scheduled, or what's cancelled, at risk or delayed. If the page
-  can't be read, or the data is over 3 hours old, there's no pill.
+  (about 5 days of sailings) into `sailings`. If the next 72 hours are as
+  scheduled the app shows a pill; if any are cancelled, at risk or delayed, a
+  banner at the top lists them with Steam Packet's own message. If the page can't
+  be read, or the data is over 3 hours old, it shows neither.
 - **Airport METAR and TAF.** `scrape.ps1` also gets the latest EGNS METAR and
   TAF from [aviationweather.gov](https://aviationweather.gov/data/api/) (NOAA,
   free, no key) and adds them to `weather.json` as `metar` and `taf`. They're the

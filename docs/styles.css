@@ -129,6 +129,9 @@ a { color: var(--accent); }
 .w-more { color: var(--accent); font-size: .85rem; margin-top: 2px; }
 .warning[open] .w-more { display: none; }
 .w-body { margin-top: 10px; font-size: .95rem; }
+.ferry-list { list-style: none; margin: 0 0 10px; padding: 0; }
+.ferry-list li { padding: 7px 0; border-top: 1px solid var(--edge); }
+.ferry-status { color: var(--yellow); font-weight: 700; } .ferry-status.amber { color: var(--amber); } .ferry-status.red { color: #ff8080; }
 
 /* At the airport (METAR / TAF) */
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }

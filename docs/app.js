@@ -132,6 +132,7 @@ function render() {
   $('today-date').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   renderWarnings(data.warnings || []);
+  renderFerry(data, now);
   renderHero(data, info, now);
   renderNow(data, state.history, now);
   renderHomeWind(data, now);
@@ -353,30 +354,57 @@ function tideChip(now) {
   return { text: `🌊 High tide ${fmtTime(hw.t)}${localDateKey(hw.t) !== localDateKey(now) ? ' tmrw' : ''}` };
 }
 
-// Steam Packet sailings over the next 72 hours: "as scheduled", or what's at risk, delayed or cancelled.
-// Says nothing if the data is missing or over 3 hours old, rather than giving false reassurance.
+// Steam Packet sailings over the next 72 hours. When all is well there's a pill; when any are cancelled,
+// at risk or delayed, a banner under the weather warnings lists them instead.
+// Null if the data is missing or over 3 hours old, rather than giving false reassurance.
 const SAILING_OK = ['scheduled', 'ontime', 'departed', 'arrived'];
-function sailingChip(data, now) {
+function sailingOutlook(data, now) {
   const list = data.sailings && data.sailings.items;
   if (!list || !list.length || now - Date.parse(data.fetchedAt) > 3 * 36e5) return null;
-  const all = list.map((s) => ({ ...s, t: new Date(s.depart), ok: SAILING_OK.includes(s.status) }));
   // A delayed sailing still counts for a while after its original departure time.
-  const next = all.filter((s) => s.t - now < 72 * 36e5 && (s.t > now || (s.status === 'delayed' && now - s.t < 12 * 36e5)));
-  if (!next.length) return null;
-  const bad = next.filter((s) => !s.ok);
-  if (!bad.length) return { text: '⛴️ Sailings as scheduled, next 72h' };
-  const word = (s) => (s.label || s.status).toLowerCase();
-  if (bad.length === 1) {
-    const s = bad[0], day = localDateKey(s.t) === localDateKey(now) ? '' : `${s.t.toLocaleDateString('en-GB', { weekday: 'short' })} `;
-    return { text: `⛴️ ${day}${fmtTime(s.t)} ${s.from}–${s.to} ${word(s)}`, hot: true };
-  }
-  const counts = {};
-  for (const s of bad) counts[word(s)] = (counts[word(s)] || 0) + 1;
-  const rank = (w) => { const i = ['cancelled', 'at risk', 'delayed'].indexOf(w); return i < 0 ? 9 : i; };
-  const parts = Object.keys(counts).sort((a, b) => rank(a) - rank(b)).map((w) => `${counts[w]} ${w}`);
-  return { text: `⛴️ Sailings: ${parts.join(', ')}`, hot: true };
+  const next = list.map((s) => ({ ...s, t: new Date(s.depart), word: (s.label || s.status).toLowerCase() }))
+    .filter((s) => s.t - now < 72 * 36e5 && (s.t > now || (s.status === 'delayed' && now - s.t < 12 * 36e5)));
+  return next.length ? { next, bad: next.filter((s) => !SAILING_OK.includes(s.status)) } : null;
 }
 
+function sailingChip(data, now) {
+  const o = sailingOutlook(data, now);
+  return o && !o.bad.length ? { text: '⛴️ Sailings as scheduled, next 72h' } : null;
+}
+
+// Worst first; the colours follow the weather warnings.
+const SAILING_RANK = [['cancelled', 'red'], ['at risk', 'amber'], ['delayed', 'yellow']];
+const sailingRank = (w) => { const i = SAILING_RANK.findIndex(([k]) => k === w); return i < 0 ? 9 : i; };
+function renderFerry(data, now) {
+  const box = $('ferry'), o = sailingOutlook(data, now), bad = o ? o.bad : [];
+  // Redrawn only when something changes, and left open if it was open: this also runs every minute.
+  const key = JSON.stringify(bad.map((s) => [s.depart, s.from, s.word, s.message]).concat([[bad.length && data.sailings.updated]]));
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  if (!bad.length) { box.replaceChildren(); return; }
+  const wasOpen = !!box.querySelector('details[open]');
+  const counts = {};
+  for (const s of bad) counts[s.word] = (counts[s.word] || 0) + 1;
+  const words = Object.keys(counts).sort((a, b) => sailingRank(a) - sailingRank(b));
+  const when = (s) => `${s.t.toLocaleDateString('en-GB', { weekday: 'short' })} ${fmtTime(s.t)}`;
+  const route = (s) => `${s.from} → ${s.to}`;
+  const colour = (w) => (SAILING_RANK[sailingRank(w)] || [])[1] || 'yellow';
+  const others = o.next.length - bad.length;
+  const banner = el('details', { class: `glass warning ${colour(words[0])}` },
+    el('summary', {},
+      el('div', {}, el('span', { class: 'w-badge', text: bad.length === 1 ? words[0] : 'Disruption' }), el('span', { class: 'w-title', text: bad.length === 1 ? '⛴️ Ferry sailing' : '⛴️ Ferry sailings' })),
+      el('div', { class: 'faint small', text: bad.length === 1 ? `${when(bad[0])}, ${route(bad[0])}` : `${words.map((w) => `${counts[w]} ${w}`).join(', ')} in the next 72 hours` }),
+      el('div', { class: 'w-more', text: 'Details' })),
+    el('div', { class: 'w-body' },
+      el('ul', { class: 'ferry-list' }, ...bad.map((s) => el('li', {},
+        el('div', {}, el('strong', { text: when(s) }), ` ${route(s)}, `, el('span', { class: `ferry-status ${colour(s.word)}`, text: s.word })),
+        s.message ? el('div', { class: 'faint small', text: s.message }) : null))),
+      el('p', { class: 'faint small' }, others ? `The other ${others === 1 ? 'sailing is' : `${others} sailings are`} as scheduled. ` : '',
+        el('a', { href: 'https://www.steam-packet.com/sailing-status', target: '_blank', rel: 'noopener', text: 'Steam Packet' }),
+        data.sailings.updated ? `, updated ${data.sailings.updated}` : '')));
+  banner.open = wasOpen;
+  box.replaceChildren(banner);
+}
 function renderInsights(data, info, now) {
   const { today } = info;
   const chips = [];
@@ -428,10 +456,9 @@ function renderInsights(data, info, now) {
   }
 
   // At most five: highlighted ones (warnings, frost now, big gusts, aurora...) first, then the rest in order.
-  // The tide and sailings always show as well; disrupted sailings go to the front.
+  // The tide and sailings always show as well.
   const five = [...chips.filter((c) => c.hot), ...chips.filter((c) => !c.hot)].slice(0, 5);
-  const sail = sailingChip(data, now);
-  const top = [sail && sail.hot && sail, ...five, tideChip(now), sail && !sail.hot && sail].filter(Boolean);
+  const top = [...five, tideChip(now), sailingChip(data, now)].filter(Boolean);
   $('insights').replaceChildren(...top.map((c) => el('li', { class: c.hot ? 'hot' : '', text: c.text })));
 }
 
@@ -1215,7 +1242,7 @@ function tick() {
   if (localDateKey(now) !== state.dayKey) { render(); return; }
   const info = todayInfo(now);
   renderSun(now, info);
-  if (++tickCount % 60 === 0) { renderSky(now, info); renderHero(state.data, info, now); renderInsights(state.data, info, now); renderHomeWind(state.data, now); renderTides(now); renderMoon(now); renderFreshness(); }
+  if (++tickCount % 60 === 0) { renderSky(now, info); renderHero(state.data, info, now); renderInsights(state.data, info, now); renderFerry(state.data, now); renderHomeWind(state.data, now); renderTides(now); renderMoon(now); renderFreshness(); }
 }
 
 // ---------- Data ----------

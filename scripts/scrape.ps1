@@ -188,6 +188,8 @@ function Get-Sailings([string]$Html) {
         to     = Get-Match $row 'class="arrival">.*?class="destination">(.*?)</div>'
         status = ($row -split '"')[0].Trim().ToLower()
         label  = Get-Match $row 'class="status">\s*<div class="value">(.*?)</div>'
+        # Steam Packet's note on this sailing, e.g. why it's at risk or when they'll decide.
+        message = if ($note = Get-Match $row 'class="message">(.*?)</div>') { $note } else { $null }
       }
     }
   })
